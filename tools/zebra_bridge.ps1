@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $port = 9123
-$bridgeVersion = "2.0.0"
+$bridgeVersion = "2.1.0"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $apiBase = "https://api.helenaramazzotte.online/api/public/mykids/print-jobs"
 $tokenPath = Join-Path $scriptDir "bridge_token.txt"
@@ -16,6 +16,7 @@ $script:printerFingerprint = ""
 $script:lastCloudContactAt = $null
 $script:lastCloudError = $null
 $script:cloudPauseUntil = [DateTime]::MinValue
+$allowedOrigins = @("https://app.helenaramazzotte.online")
 
 $createdNew = $false
 $mutex = [Threading.Mutex]::new($true, "Local\MyKidsZebraBridge", [ref]$createdNew)
@@ -171,6 +172,20 @@ function Test-Paired {
   }
 }
 
+function Test-BridgeToken([string]$suppliedToken) {
+  if ([string]::IsNullOrWhiteSpace($suppliedToken) -or -not (Test-Path $tokenPath)) { return $false }
+  try {
+    $storedToken = [string](Get-Content $tokenPath -Raw).Trim()
+    return (-not [string]::IsNullOrWhiteSpace($storedToken)) -and ($suppliedToken -ceq $storedToken)
+  } catch {
+    return $false
+  }
+}
+
+function Test-AllowedOrigin([string]$origin) {
+  return [string]::IsNullOrWhiteSpace($origin) -or ($allowedOrigins -contains $origin)
+}
+
 function Get-HealthPayload([switch]$force) {
   $state = Get-ZebraPrinterState -force:$force
   $cloudOnline = $false
@@ -193,17 +208,24 @@ function Get-HealthPayload([switch]$force) {
   }
 }
 
-function Send-Response($stream, [int]$status, $body) {
+function Send-Response($stream, [int]$status, $body, [string]$origin = "") {
   $json = if ($status -eq 204) { "" } else { $body | ConvertTo-Json -Compress -Depth 6 }
   $bytes = [Text.Encoding]::UTF8.GetBytes($json)
   $reason = switch ($status) {
     200 { "OK" }
     204 { "No Content" }
     400 { "Bad Request" }
+    401 { "Unauthorized" }
+    403 { "Forbidden" }
+    413 { "Payload Too Large" }
     404 { "Not Found" }
     default { "Internal Server Error" }
   }
-  $headers = "HTTP/1.1 $status $reason`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($bytes.Length)`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Headers: Content-Type`r`nAccess-Control-Allow-Methods: GET, POST, OPTIONS`r`nAccess-Control-Allow-Private-Network: true`r`nCache-Control: no-store`r`nConnection: close`r`n`r`n"
+  $corsHeaders = ""
+  if (-not [string]::IsNullOrWhiteSpace($origin) -and ($allowedOrigins -contains $origin)) {
+    $corsHeaders = "Access-Control-Allow-Origin: $origin`r`nVary: Origin`r`nAccess-Control-Allow-Headers: Content-Type, X-Bridge-Token`r`nAccess-Control-Allow-Methods: GET, POST, OPTIONS`r`nAccess-Control-Allow-Private-Network: true`r`n"
+  }
+  $headers = "HTTP/1.1 $status $reason`r`nContent-Type: application/json; charset=utf-8`r`nContent-Length: $($bytes.Length)`r`nX-Content-Type-Options: nosniff`r`nCache-Control: no-store`r`n$corsHeaders`r`nConnection: close`r`n`r`n"
   $headerBytes = [Text.Encoding]::ASCII.GetBytes($headers)
   $stream.Write($headerBytes, 0, $headerBytes.Length)
   if ($bytes.Length) { $stream.Write($bytes, 0, $bytes.Length) }
@@ -342,21 +364,36 @@ try {
       $method = $parts[0]
       $path = $parts[1].Split("?")[0]
       $contentLength = 0
+      $requestHeaders = @{}
       while ($true) {
         $line = $reader.ReadLine()
         if ([string]::IsNullOrEmpty($line)) { break }
         if ($line -match "^Content-Length:\s*(\d+)") { $contentLength = [int]$Matches[1] }
+        if ($line -match "^([^:]+):\s*(.*)$") { $requestHeaders[$Matches[1].Trim().ToLowerInvariant()] = $Matches[2].Trim() }
       }
 
-      if ($method -eq "OPTIONS") {
-        Send-Response $stream 204 @{ ok = $true }
+      $origin = [string]$requestHeaders["origin"]
+      $suppliedToken = [string]$requestHeaders["x-bridge-token"]
+
+      if (-not (Test-AllowedOrigin $origin)) {
+        Send-Response $stream 403 @{ ok = $false; error = "Origem nao permitida" }
+      } elseif ($method -eq "OPTIONS") {
+        Send-Response $stream 204 @{ ok = $true } $origin
       } elseif ($method -eq "GET" -and ($path -eq "/" -or $path -eq "/health")) {
-        Send-Response $stream 200 (Get-HealthPayload)
+        Send-Response $stream 200 (Get-HealthPayload) $origin
       } elseif ($method -eq "POST" -and $path -eq "/reconnect") {
-        $script:printerStateAt = [DateTime]::MinValue
-        Send-Response $stream 200 (Get-HealthPayload -force)
+        if (-not (Test-BridgeToken $suppliedToken)) {
+          Send-Response $stream 401 @{ ok = $false; error = "Ponte nao autorizada" } $origin
+        } else {
+          $script:printerStateAt = [DateTime]::MinValue
+          Send-Response $stream 200 (Get-HealthPayload -force) $origin
+        }
       } elseif ($method -eq "POST" -and $path -eq "/print") {
-        try {
+        if (-not (Test-BridgeToken $suppliedToken)) {
+          Send-Response $stream 401 @{ ok = $false; error = "Ponte nao autorizada" } $origin
+        } elseif ($contentLength -gt 1048576) {
+          Send-Response $stream 413 @{ ok = $false; error = "Conteudo muito grande" } $origin
+        } else { try {
           $chars = New-Object char[] $contentLength
           $read = 0
           while ($read -lt $contentLength) {
@@ -367,12 +404,12 @@ try {
           $payloadText = if ($read -gt 0) { -join $chars[0..($read - 1)] } else { "" }
           $payload = $payloadText | ConvertFrom-Json
           $usedPrinter = Send-ZplToPrinter ([string]$payload.zpl) ([string]$payload.printerName)
-          Send-Response $stream 200 @{ ok = $true; printerOnline = $true; printerName = $usedPrinter.Name }
+          Send-Response $stream 200 @{ ok = $true; printerOnline = $true; printerName = $usedPrinter.Name } $origin
         } catch {
-          Send-Response $stream 500 @{ ok = $false; printerOnline = $false; error = $_.Exception.Message }
-        }
+          Send-Response $stream 500 @{ ok = $false; printerOnline = $false; error = $_.Exception.Message } $origin
+        } }
       } else {
-        Send-Response $stream 404 @{ ok = $false; error = "Nao encontrado" }
+        Send-Response $stream 404 @{ ok = $false; error = "Nao encontrado" } $origin
       }
     } catch {
       if ($stream) {

@@ -367,6 +367,76 @@
   color: #64748b;
 }
 
+.historyOpenCard {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.historyHeading {
+  display: grid;
+  gap: 5px;
+}
+
+.historyHeading h3,
+.historyHeading p {
+  margin: 0;
+}
+
+.historyHeading p {
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.historyTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.historyStatus {
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.historyStatusOpen {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.historyStatusClosed {
+  color: #475569;
+  background: #e2e8f0;
+}
+
+.historyPersonPresent,
+.historyPersonPast {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.historyPersonPresent {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.historyPersonPast {
+  color: #475569;
+  background: #e2e8f0;
+}
+
+.historyEmpty {
+  margin: 0;
+  padding: 8px;
+}
+
 .roomCard h3,
 .personRow strong,
 .guardianHeader strong {

@@ -20,7 +20,8 @@ export type PrinterSettings = {
   is_active: number | boolean;
 };
 export type RoomCloseAlert = { room_id: number; room_name: string; last_checkin_at: string; auto_close_at: string };
-export type RoomHistory = { id: number; room_id: number; room_name: string; opened_at: string; closed_at: string; closed_automatically: number | boolean; children_count: number };
+export type RoomHistoryChild = { checkin_id: number; child_id: number; name: string; guardian_name: string; arrival_number: number | null; checked_in_at: string; checked_out_at: string | null; present: boolean };
+export type RoomHistory = { id: number; room_id: number; room_name: string; opened_at: string; closed_at: string | null; closed_automatically: number | boolean; is_open: boolean; status: "open" | "closed"; children_count: number; present_count: number; children: RoomHistoryChild[] };
 export type PublicRoomChild = { checkin_id: number; child_id: number; name: string; arrival_number: number | null; has_food_restriction: boolean; food_restriction: string | null; checked_in_at: string };
 export type PublicRoom = { id: number; name: string; age_range: string; is_open: boolean; quantity: number; restrictions_count: number; children: PublicRoomChild[] };
 export type PublicRoomsResponse = { updated_at: string; total: number; restrictions_total: number; rooms: PublicRoom[] };

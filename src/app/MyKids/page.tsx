@@ -137,11 +137,21 @@ function printerStatusText(settings: PrinterSettings | null) {
   return name ? `Zebra conectada: ${name}` : "Zebra conectada e pronta para imprimir";
 }
 
-async function requestLocalBridge(url: string, method: "GET" | "POST" = "GET", timeout = 4000) {
+async function requestLocalBridge(
+  url: string,
+  bridgeToken: string,
+  method: "GET" | "POST" = "GET",
+  timeout = 4000,
+) {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeout);
   try {
-    const response = await fetch(url, { method, cache: "no-store", signal: controller.signal });
+    const response = await fetch(url, {
+      method,
+      headers: { "X-Bridge-Token": bridgeToken },
+      cache: "no-store",
+      signal: controller.signal,
+    });
     const data = await response.json().catch(() => ({})) as LocalBridgeHealth;
     if (!response.ok || data.ok === false) throw new Error(data.error || "Ponte respondeu com erro");
     return data;
@@ -156,6 +166,17 @@ function launchInstalledBridge() {
   frame.src = `mykids-zebra://connect?time=${Date.now()}`;
   document.body.appendChild(frame);
   window.setTimeout(() => frame.remove(), 3000);
+}
+
+function formatRoomSessionDate(openedAt: string, closedAt: string | null) {
+  const opened = new Date(openedAt);
+  const closed = closedAt ? new Date(closedAt) : null;
+  const today = new Date();
+  const isToday = opened.toLocaleDateString("pt-BR") === today.toLocaleDateString("pt-BR");
+  const date = isToday ? "Hoje" : opened.toLocaleDateString("pt-BR");
+  const openedTime = opened.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const closedTime = closed?.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return closedTime ? `${date}, ${openedTime} ate ${closedTime}` : `${date}, aberta as ${openedTime}`;
 }
 
 function childZpl(checkin: Checkin, qrContent: string) {
@@ -235,6 +256,7 @@ export default function MyKidsPage() {
   const [showPrinterSetup, setShowPrinterSetup] = useState(false);
   const [editingGuardian, setEditingGuardian] = useState<Guardian | null>(null);
   const [expandedRoom, setExpandedRoom] = useState<number | null>(null);
+  const [expandedHistory, setExpandedHistory] = useState<number | null>(null);
   const [expandedGuardian, setExpandedGuardian] = useState<number | null>(null);
   const [checkinSearch, setCheckinSearch] = useState("");
   const [peopleSearch, setPeopleSearch] = useState("");
@@ -516,17 +538,23 @@ export default function MyKidsPage() {
       // A deteccao local ainda pode funcionar mesmo se a consulta de status falhar.
     }
     const reconnectUrl = localBridgeUrl(latestPrinter?.bridge_url || fallbackPrinter.bridge_url, "reconnect");
+    const bridgeToken = latestPrinter?.bridge_token || "";
+    if (!bridgeToken) {
+      setPrinterStatus("Codigo de pareamento da ponte indisponivel. Atualize a configuracao da Zebra.");
+      setShowPrinterSetup(true);
+      return;
+    }
     setError("");
     let data: LocalBridgeHealth | null = null;
     let localError: unknown = null;
     try {
-      data = await requestLocalBridge(reconnectUrl, "POST");
+      data = await requestLocalBridge(reconnectUrl, bridgeToken, "POST");
     } catch (e) {
       localError = e;
       if (!bridgeLaunchRequested) launchInstalledBridge();
       for (let attempt = 0; attempt < 8 && !data; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 1000));
-        try { data = await requestLocalBridge(reconnectUrl, "POST", 2500); } catch (retryError) { localError = retryError; }
+        try { data = await requestLocalBridge(reconnectUrl, bridgeToken, "POST", 2500); } catch (retryError) { localError = retryError; }
       }
     }
 
@@ -1074,14 +1102,56 @@ export default function MyKidsPage() {
           {activeTab === "historico" && (
             <section className={styles.content}>
               <section className={styles.panel}>
-                <div className={styles.sectionTitle}><h2>Ultimas salas fechadas</h2><span>Historico dos cultos recentes</span></div>
+                <div className={styles.sectionTitle}><h2>Salas e historico</h2><span>Status, quantidade e participantes de cada sala</span></div>
                 <div className={styles.roomList}>
-                  {roomHistory.length ? roomHistory.map((item) => (
-                    <article className={styles.roomCard} key={item.id}>
-                      <div><h3>{item.room_name}</h3><p>{new Date(item.closed_at).toLocaleString("pt-BR")}{Boolean(item.closed_automatically) ? " · fechamento automatico" : ""}</p></div>
-                      <div className={styles.roomCount}><strong>{item.children_count}</strong><span>crianca(s)</span></div>
-                    </article>
-                  )) : <p>Nenhuma sala fechada registrada ainda.</p>}
+                  {roomHistory.length ? roomHistory.map((item) => {
+                    const isExpanded = expandedHistory === item.id;
+                    const visibleChildren = item.is_open ? item.children.filter((child) => child.present) : item.children;
+                    const displayedCount = item.is_open ? item.present_count : item.children_count;
+                    return (
+                      <article className={`${styles.roomCardExpanded} ${item.is_open ? styles.historyOpenCard : ""}`} key={item.id}>
+                        <button
+                          type="button"
+                          className={styles.roomSummary}
+                          aria-expanded={isExpanded}
+                          onClick={() => setExpandedHistory(isExpanded ? null : item.id)}
+                        >
+                          <div className={styles.historyHeading}>
+                            <div className={styles.historyTitle}>
+                              <h3>{item.room_name}</h3>
+                              <span className={`${styles.historyStatus} ${item.is_open ? styles.historyStatusOpen : styles.historyStatusClosed}`}>
+                                {item.is_open ? "Aberta" : "Fechada"}
+                              </span>
+                            </div>
+                            <p>{formatRoomSessionDate(item.opened_at, item.closed_at)}{Boolean(item.closed_automatically) ? " · fechamento automatico" : ""}</p>
+                          </div>
+                          <div className={styles.roomSummaryMeta}>
+                            <strong>{displayedCount}</strong>
+                            <span>{item.is_open ? "na sala" : "participaram"}</span>
+                            <FaChevronDown className={isExpanded ? styles.chevronOpen : ""} />
+                          </div>
+                        </button>
+                        {isExpanded && (
+                          <div className={styles.roomChildren}>
+                            {visibleChildren.length ? visibleChildren.map((child) => (
+                              <div key={child.child_id}>
+                                <span>
+                                  <strong>{child.name}</strong>
+                                  <small>
+                                    {child.arrival_number ? `Numero ${String(child.arrival_number).padStart(3, "0")} · ` : ""}
+                                    Responsavel: {child.guardian_name} · entrada {new Date(child.checked_in_at).toLocaleString("pt-BR")}
+                                  </small>
+                                </span>
+                                <em className={child.present ? styles.historyPersonPresent : styles.historyPersonPast}>
+                                  {child.present ? "Na sala" : "Participou"}
+                                </em>
+                              </div>
+                            )) : <p className={styles.historyEmpty}>Nenhuma crianca registrada nesta sala.</p>}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  }) : <p>Nenhuma sala registrada no historico ainda.</p>}
                 </div>
               </section>
             </section>

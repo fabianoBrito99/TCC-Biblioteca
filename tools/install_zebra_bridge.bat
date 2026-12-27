@@ -11,13 +11,9 @@ set "INSTALLDIR=%LOCALAPPDATA%\MyKidsZebra"
 if not exist "%INSTALLDIR%" mkdir "%INSTALLDIR%"
 if not exist "%INSTALLDIR%" goto :install_error
 
-echo Encerrando versoes antigas da ponte...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$dir='%INSTALLDIR%'; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like ('*' + $dir + '*') -and (@('cmd.exe','powershell.exe','wscript.exe') -contains $_.Name) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
-
 copy /Y "%~dp0zebra_bridge.ps1" "%INSTALLDIR%\zebra_bridge.ps1" >nul || goto :copy_error
 copy /Y "%~dp0send_zpl.ps1" "%INSTALLDIR%\send_zpl.ps1" >nul || goto :copy_error
 copy /Y "%~dp0start_zebra_bridge.bat" "%INSTALLDIR%\start_zebra_bridge.bat" >nul || goto :copy_error
-copy /Y "%~dp0run_zebra_bridge.vbs" "%INSTALLDIR%\run_zebra_bridge.vbs" >nul || goto :copy_error
 
 set "BRIDGETOKEN="
 if exist "%INSTALLDIR%\bridge_token.txt" (
@@ -33,20 +29,23 @@ if exist "%INSTALLDIR%\bridge_token.txt" (
   )
   >"%INSTALLDIR%\bridge_token.txt" echo(!BRIDGETOKEN!
 )
+if "!BRIDGETOKEN!"=="" set /p "BRIDGETOKEN="<"%INSTALLDIR%\bridge_token.txt"
 
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%STARTUP%\MyKids Zebra Bridge.lnk');$s.TargetPath=(Join-Path $env:SystemRoot 'System32\wscript.exe');$s.Arguments=[char]34 + '%INSTALLDIR%\run_zebra_bridge.vbs' + [char]34;$s.WorkingDirectory='%INSTALLDIR%';$s.Save()" >nul 2>&1
+>"%STARTUP%\MyKids Zebra Bridge.cmd" echo @echo off
+>>"%STARTUP%\MyKids Zebra Bridge.cmd" echo start "" /min "%INSTALLDIR%\start_zebra_bridge.bat"
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "MyKidsZebraBridge" /f >nul 2>&1
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run';$wscript=Join-Path $env:SystemRoot 'System32\wscript.exe';$command=[char]34+$wscript+[char]34+' '+[char]34+'%INSTALLDIR%\run_zebra_bridge.vbs'+[char]34;New-Item -Path $run -Force | Out-Null;New-ItemProperty -Path $run -Name 'MyKidsZebraBridge' -Value $command -PropertyType String -Force | Out-Null" >nul 2>&1
-
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$protocol='HKCU:\Software\Classes\mykids-zebra';$commandKey=$protocol+'\shell\open\command';$wscript=Join-Path $env:SystemRoot 'System32\wscript.exe';$command=[char]34+$wscript+[char]34+' '+[char]34+'%INSTALLDIR%\run_zebra_bridge.vbs'+[char]34;New-Item -Path $commandKey -Force | Out-Null;Set-Item -Path $protocol -Value 'URL:MyKids Zebra Bridge';New-ItemProperty -Path $protocol -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null;Set-Item -Path $commandKey -Value $command" >nul 2>&1
+reg add "HKCU\Software\Classes\mykids-zebra" /ve /d "URL:MyKids Zebra Bridge" /f >nul
+reg add "HKCU\Software\Classes\mykids-zebra" /v "URL Protocol" /d "" /f >nul
+reg add "HKCU\Software\Classes\mykids-zebra\shell\open\command" /ve /d "cmd.exe /d /c start \"\" /min \"%INSTALLDIR%\start_zebra_bridge.bat\"" /f >nul
 
 echo Ponte configurada para iniciar automaticamente com o Windows.
 echo Iniciando e procurando a Zebra USB agora...
-start "" wscript.exe "%INSTALLDIR%\run_zebra_bridge.vbs"
+start "" /min "%INSTALLDIR%\start_zebra_bridge.bat"
 timeout /t 3 /nobreak >nul
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try{$h=Invoke-RestMethod -UseBasicParsing -Uri 'http://127.0.0.1:9123/reconnect' -Method Post -TimeoutSec 8;if($h.printerOnline){Write-Host ('Zebra conectada automaticamente: '+$h.printerName+' ['+$h.connection+']') -ForegroundColor Green}else{Write-Host ('A ponte esta ativa, mas a Zebra ainda nao foi encontrada: '+$h.error) -ForegroundColor Yellow}}catch{Write-Host ('A ponte nao respondeu: '+$_.Exception.Message) -ForegroundColor Red}"
+curl.exe --fail --silent --show-error --max-time 8 -X POST -H "X-Bridge-Token: !BRIDGETOKEN!" "http://127.0.0.1:9123/reconnect" >nul 2>&1
 
 echo.
 echo A ponte permanecera em segundo plano e recuperara a conexao sem precisar de F5.

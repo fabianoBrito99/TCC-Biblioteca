@@ -464,17 +464,63 @@ exports.snoozeRoomClose = async (req, res) => {
 
 exports.roomHistory = async (_req, res) => {
   try {
-    const rows = await query(pool,
+    const sessions = await query(pool,
       `SELECT s.id, s.room_id, s.room_name_snapshot room_name, s.opened_at, s.closed_at,
-              s.closed_automatically, COUNT(DISTINCT c.child_id) children_count
+              s.closed_automatically,
+              CASE WHEN s.closed_at IS NULL AND r.is_open = 1 THEN 1 ELSE 0 END is_open
        FROM mykids_room_sessions s
-       LEFT JOIN mykids_checkins c ON c.room_id = s.room_id
-        AND c.created_at >= s.opened_at AND c.created_at <= s.closed_at
-       WHERE s.closed_at IS NOT NULL
-       GROUP BY s.id
-       ORDER BY s.closed_at DESC
-       LIMIT 3`);
-    res.json(rows);
+       JOIN mykids_rooms r ON r.id = s.room_id
+       ORDER BY (s.closed_at IS NULL) DESC, COALESCE(s.closed_at, s.opened_at) DESC, s.id DESC`);
+    if (!sessions.length) return res.json([]);
+
+    const attendance = await query(pool,
+      `SELECT s.id session_id, c.id checkin_id, c.child_id, c.child_name_snapshot name,
+              c.guardian_name_snapshot guardian_name, c.arrival_number,
+              c.created_at checked_in_at, c.checked_out_at
+       FROM mykids_room_sessions s
+       JOIN mykids_checkins c ON c.room_id = s.room_id
+        AND c.created_at >= s.opened_at
+        AND c.created_at <= COALESCE(s.closed_at, NOW())
+       WHERE s.id IN (?)
+       ORDER BY s.id DESC, c.created_at, c.id`,
+      [sessions.map((session) => session.id)]);
+
+    const childrenBySession = new Map();
+    for (const entry of attendance) {
+      const sessionChildren = childrenBySession.get(entry.session_id) || new Map();
+      const current = sessionChildren.get(entry.child_id);
+      if (!current) {
+        sessionChildren.set(entry.child_id, {
+          checkin_id: entry.checkin_id,
+          child_id: entry.child_id,
+          name: entry.name,
+          guardian_name: entry.guardian_name,
+          arrival_number: entry.arrival_number,
+          checked_in_at: entry.checked_in_at,
+          checked_out_at: entry.checked_out_at,
+          present: !entry.checked_out_at,
+        });
+      } else {
+        current.checkin_id = entry.checkin_id;
+        current.arrival_number = entry.arrival_number;
+        current.checked_out_at = entry.checked_out_at;
+        current.present = current.present || !entry.checked_out_at;
+      }
+      childrenBySession.set(entry.session_id, sessionChildren);
+    }
+
+    res.json(sessions.map((session) => {
+      const children = Array.from((childrenBySession.get(session.id) || new Map()).values())
+        .map((child) => ({ ...child, present: Boolean(session.is_open && child.present) }));
+      return {
+        ...session,
+        is_open: Boolean(session.is_open),
+        status: session.is_open ? "open" : "closed",
+        children_count: children.length,
+        present_count: children.filter((child) => child.present).length,
+        children,
+      };
+    }));
   } catch (error) { fail(res, error); }
 };
 

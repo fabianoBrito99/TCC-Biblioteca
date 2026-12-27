@@ -1,15 +1,20 @@
-MYKIDS - INSTALADOR DA IMPRESSORA ZEBRA
+MYKIDS - PONTE SEGURA PARA IMPRESSORA ZEBRA
 
-1. Extraia todos os arquivos deste ZIP.
-2. Clique duas vezes em instalar_zebra.bat.
-3. Se o Windows exibir um aviso, confirme a execucao.
-4. Na primeira instalacao, cole o codigo de pareamento exibido no MyKids.
+1. Extraia todos os arquivos deste ZIP em uma pasta local.
+2. Confira o SHA-256 do ZIP informado na pagina de download.
+3. Clique duas vezes em instalar_zebra.bat.
+4. Cole o codigo de pareamento exibido no MyKids.
 5. Volte ao MyKids e clique em Zebra > Testar novamente.
 
-A ponte fica oculta, inicia automaticamente com o Windows e se reconecta sozinha.
-Ao clicar em Zebra no MyKids, a ponte e iniciada e procura novamente a impressora USB.
-As impressoes aguardam na fila enquanto a Zebra estiver desconectada e seguem ao reconectar.
+SEGURANCA
+- A ponte escuta somente em 127.0.0.1:9123 e nao fica exposta na rede local.
+- Impressao e reconexao exigem o codigo de pareamento.
+- Somente https://app.helenaramazzotte.online pode acessar a ponte pelo navegador.
+- O pacote nao usa VBS, janela oculta, encerramento forcado de processos ou ExecutionPolicy Bypass.
+- O codigo fonte acompanha o pacote para auditoria.
+
+A ponte inicia com o Windows por um arquivo visivel na pasta Inicializar.
+As impressoes aguardam na fila quando a Zebra estiver desconectada.
 Nao e necessario atualizar a pagina depois de cada check-in.
-A impressora e o driver Zebra devem estar instalados no Windows.
 
 Diagnostico: %LOCALAPPDATA%\MyKidsZebra\bridge.log

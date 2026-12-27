@@ -1,7 +1,7 @@
 // Public service worker para PWA
 // Este arquivo fica em /public/sw.js
 
-const CACHE_NAME = "biblioteca-v3";
+const CACHE_NAME = "biblioteca-v4";
 const urlsToCache = [
   "/",
   "/homecards",
@@ -52,6 +52,8 @@ self.addEventListener("fetch", (event) => {
   // Ignorar requisições de API e outras não-cacheaveis
   if (
     event.request.method !== "GET" ||
+    event.request.mode === "navigate" ||
+    event.request.destination === "document" ||
     event.request.url.includes("/api/") ||
     event.request.url.includes("api.helenaramazzotte.online") ||
     event.request.url.includes(".wasm")
