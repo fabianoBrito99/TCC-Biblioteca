@@ -2,7 +2,7 @@
   width: 100%;
   min-height: 100vh;
   padding: 84px 16px 32px;
-  background: linear-gradient(to bottom, #4bc4fc 0%, #e4f5fa 18%, #fff 36%, #fdf8e2 100%);
+  background: linear-gradient(to bottom, #4bc4fc 0%, #e4f5fa 18%, #fff 36%, #eef3ff 100%);
 }
 
 .criarComunidade {
@@ -59,7 +59,7 @@
 }
 
 .comunidadeCard:hover {
-  background-image: linear-gradient(to left, #fdf8e2, #e4f5fa, #e4f5fa, #fdf8e2);
+  background-image: linear-gradient(to left, #eef3ff, #e4f5fa, #e4f5fa, #eef3ff);
   border-color: #4882ff;
 }
 
@@ -144,7 +144,7 @@
 .containerComu {
   margin-top: 74px;
   padding: 0.8rem 0.8rem 2rem;
-  background-color: #fdf8e2;
+  background-color: #eef3ff;
 }
 
 .containerComu h1 {
@@ -305,7 +305,7 @@
 }
 
 .nivel_auxiliar {
-  background: #00897b;
+  background: #625bec;
   color: #fff;
 }
 
@@ -419,3 +419,7 @@
     grid-template-columns: 1fr;
   }
 }
+.capa {width:100%;height:110px;background:center/cover;border-radius:12px}
+.criarComunidade form input {font-size:16px;background:white}
+.criarComunidade input:focus + label,
+.criarComunidade input:not(:placeholder-shown) + label {font-size:13px;z-index:3}

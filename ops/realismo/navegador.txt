@@ -1,0 +1,21 @@
+editor2log
+Recuperação WebGL confirmada
+Sessão do Chromium interrompida Partida
+Recuperação WebGL confirmada
+OK Partida
+ultimolog
+WebGL [ 263, 350, true ]
+FPS 2.1
+OK Partida
+rio4log
+Sessão do Chromium interrompida Partida
+WebGL [ 587, 172, true ]
+FPS 0.9
+OK Partida
+toquefinal
+WebGL [ 263, 350, true ]
+Movimento 1.6137040258952267 Coleta 3
+Sessão do Chromium interrompida Partida
+WebGL [ 263, 350, true ]
+Oficina e cartas OK
+OK Partida

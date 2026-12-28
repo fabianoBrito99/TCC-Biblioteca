@@ -1,0 +1,4 @@
+WebGL [ 274, 365, true ]
+Movimento 1.8400000000000003 Coleta 3
+Oficina e cartas OK
+OK Partida

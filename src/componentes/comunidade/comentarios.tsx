@@ -5,6 +5,7 @@ import Input from "../forms/input";
 import { FaPaperPlane } from "react-icons/fa";
 
 interface Comentario {
+  curtidas:number;
   id_comentario: number;
   comentario: string;
   nome_usuario: string;
@@ -25,7 +26,7 @@ interface VistoItem {
 }
 
 interface ComentariosProps {
-  comunidadeId: number;
+  comunidadeId: number; gestor?:boolean;
 }
 
 const generateColorFromName = (name: string | undefined) => {
@@ -38,7 +39,7 @@ const generateColorFromName = (name: string | undefined) => {
   return `#${color}`;
 };
 
-export default function Comentarios({ comunidadeId }: ComentariosProps) {
+export default function Comentarios({ comunidadeId, gestor }: ComentariosProps) {
   const [comentarios, setComentarios] = useState<Comentario[]>([]);
   const [comentario, setComentario] = useState("");
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
@@ -96,10 +97,6 @@ export default function Comentarios({ comunidadeId }: ComentariosProps) {
     markSeen();
   }, [comentarios, comunidadeId, fetchComentarios, usuarioId]);
 
-  useEffect(() => {
-    if (!mensagensAreaRef.current) return;
-    mensagensAreaRef.current.scrollTop = mensagensAreaRef.current.scrollHeight;
-  }, [comentarios.length]);
 
   const handleEnviarComentario = async () => {
     if (!usuarioId || !comentario.trim()) {
@@ -153,6 +150,12 @@ export default function Comentarios({ comunidadeId }: ComentariosProps) {
     return acc;
   }, {});
 
+  async function interagir(tipo:string,comentario:number){
+    const res=await fetch("/api/a6b7e9c4f/temporadas/"+comunidadeId+"/social",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tipo,comentario})});
+    if(!res.ok)return alert("Não foi possível concluir.");
+    if(tipo==="denunciar")alert("Denúncia enviada à moderação.");
+    await fetchComentarios();
+  }
   const renderComment = (com: Comentario) => {
     const isCurrentUser = String(com.fk_id_usuario) === String(usuarioId);
     const seenPreview = com.vistos_preview || [];
@@ -190,9 +193,13 @@ export default function Comentarios({ comunidadeId }: ComentariosProps) {
           </div>
 
           <p className={styles.mensagem}>{com.comentario}</p>
+          <small>#{com.id_comentario}</small>
+          <button className={styles.replyBtn} onClick={()=>interagir("curtir",com.id_comentario)}>♥ {com.curtidas}</button>
+          {!isCurrentUser&&<button className={styles.replyBtn} onClick={()=>interagir("denunciar",com.id_comentario)}>Denunciar</button>}
+          {gestor&&<button className={styles.replyBtn} onClick={()=>interagir("ocultar",com.id_comentario)}>Ocultar</button>}
 
           <div className={styles.comentarioFooter}>
-            <small className={styles.data}>{new Date(com.data_comentario).toLocaleString()}</small>
+            <small className={styles.data}>{new Date(com.data_comentario).toLocaleString("pt-BR")}</small>
             <button className={styles.replyBtn} onClick={() => setReplyTo(com)}>
               Responder
             </button>
@@ -223,8 +230,9 @@ export default function Comentarios({ comunidadeId }: ComentariosProps) {
 
   return (
     <div className={styles.comentariosContainer}>
+      <div>{["Reflexão","Recomendo","Conquista","Minha meta"].map(tag=><button key={tag} className={styles.replyBtn} onClick={()=>setComentario(tag+" — "+comentario)}>{tag}</button>)}</div>
       <div className={styles.mensagensArea} ref={mensagensAreaRef}>
-        {comentarios.map((com) => renderComment(com))}
+        {[...comentarios].reverse().map((com) => renderComment(com))}
       </div>
 
       <div className={styles.comentariosFixo}>
@@ -235,8 +243,8 @@ export default function Comentarios({ comunidadeId }: ComentariosProps) {
             <button onClick={() => setReplyTo(null)}>Cancelar</button>
           </div>
         )}
-        <Input label="Mensagem" value={comentario} onChange={(e) => setComentario(e.target.value)} />
-        <button className={styles.buttonEnviar} onClick={handleEnviarComentario}>
+        <Input name="publicacao" label="Compartilhe uma leitura" value={comentario} onChange={(e) => setComentario(e.target.value)} />
+        <button aria-label="Publicar" className={styles.buttonEnviar} onClick={handleEnviarComentario}>
           <FaPaperPlane size={20} color="#fff" />
         </button>
       </div>
@@ -259,7 +267,7 @@ export default function Comentarios({ comunidadeId }: ComentariosProps) {
                       className={styles.seenAvatar}
                     />
                     <span>{item.nome_usuario}</span>
-                    <small>{new Date(item.visto_em).toLocaleString()}</small>
+                    <small>{new Date(item.visto_em).toLocaleString("pt-BR")}</small>
                   </li>
                 ))}
               </ul>

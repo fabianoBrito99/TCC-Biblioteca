@@ -1,0 +1,550 @@
+.painel {
+  --grad: linear-gradient(to right, rgb(68, 70, 194), rgb(0, 81, 255));
+  width: min(100%, 780px);
+  margin: auto;
+  min-height: 100dvh;
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  color: #383d58;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  text-align: left;
+}
+.painel * {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+.painel article,
+.painel > section,
+.linha,
+.topo {
+  margin: 14px 0;
+}
+.painel article {
+  background: white;
+  border-radius: 18px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #e4e8fb;
+}
+.painel h2,
+.painel h3 {
+  margin: 8px 0;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.painel h2 {
+  font-size: 1.38rem;
+}
+.painel h3 {
+  font-size: 1.13rem;
+}
+.painel p {
+  margin: 10px 0;
+}
+.painel a,
+.linha button,
+.salvar button:first-of-type,
+.chat button,
+.sala button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  background: #e2e7fd;
+  color: rgb(68, 70, 194);
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.painel a,
+.painel button {
+  min-height: 44px;
+  white-space: normal;
+}
+.painel button {
+  margin: 3px 2px;
+}
+.painel button:disabled {
+  opacity: 0.6;
+}
+.linha,
+.topo,
+.salvar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.topo a {
+  background: none;
+  padding: 6px;
+}
+.topo a:first-child {
+  margin-right: auto;
+}
+.topo svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 740px);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  background: white;
+  padding: 8px 5px calc(8px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -4px 28px #383d5821;
+  z-index: 45;
+}
+.nav a {
+  flex-direction: column;
+  font-size: clamp(10px, 3vw, 14px);
+  gap: 2px;
+  padding: 8px 0;
+  position: relative;
+  background: white;
+  color: #7276af;
+  transition: color 0.2s;
+}
+.painel [aria-current],
+.linha [aria-pressed="true"] {
+  background: var(--grad);
+  color: white;
+}
+.nav svg {
+  width: 24px;
+  height: 24px;
+  transition: transform 0.2s;
+}
+.nav [aria-current] svg {
+  transform: translateY(-4px);
+}
+.nav b {
+  position: absolute;
+  right: 4%;
+  top: 0;
+  background: #e63f3f;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 18px;
+}
+.painel .capa {
+  overflow: hidden;
+  padding: 0 20px 14px;
+}
+.capa > div,
+.capa > span {
+  background: var(--grad) center/cover;
+}
+.capa > div {
+  height: clamp(100px, 24vw, 190px);
+  margin: 0 -20px;
+  max-width: none;
+}
+.capa > span {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  margin-top: -44px;
+  border: 4px solid white;
+  border-radius: 24px;
+  color: white;
+  font-size: 34px;
+}
+.grid,
+.painel form,
+.editor {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+}
+.grid article {
+  margin: 0;
+}
+.painel form {
+  margin: 20px 0;
+  align-items: center;
+}
+.painel input:not([type="checkbox"]),
+.painel select,
+.painel textarea {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  padding: 13px;
+  border: 1px solid #7276af;
+  border-radius: 0.4rem;
+  background: white;
+  color: #383d58;
+}
+.painel input[hidden],
+.painel input[type="hidden"] {
+  display: none;
+}
+.painel label {
+  display: block;
+  margin: 6px 0;
+}
+.painel progress {
+  width: 100%;
+  accent-color: #625bec;
+}
+.painel [role="status"]:not(:empty) {
+  position: sticky;
+  top: 74px;
+  z-index: 8;
+  background: #d6e4ff;
+  border-radius: 14px;
+  padding: 14px;
+}
+.chat {
+  height: clamp(180px, calc(100dvh - 405px), 600px);
+  overflow: auto;
+  padding: 8px;
+}
+.chat > div {
+  border-radius: 16px 16px 16px 2px;
+  padding: 12px;
+  margin: 8px 0;
+  background: #e4f5fa;
+  width: fit-content;
+  max-width: 90%;
+}
+.chat [data-eu="true"] {
+  margin-left: auto;
+  border-radius: 16px 16px 2px 16px;
+  background: #e2e7fd;
+}
+.chat + form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 0;
+}
+.chat + form > div {
+  flex: 1 1 148px;
+}
+.previa {
+  position: sticky;
+  top: 68px;
+  background: white;
+  z-index: 4;
+  align-self: start;
+}
+.modelo {
+  height: clamp(152px, 30dvh, 300px);
+  touch-action: none;
+  background: radial-gradient(
+    ellipse at 45% 32%,
+    #9aa9b1,
+    #263747 77%,
+    #15232c
+  );
+  border-radius: 18px;
+}
+.previa .linha {
+  margin: 2px;
+}
+.salvar {
+  position: sticky;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  background: white;
+  z-index: 5;
+  padding: 4px;
+}
+.salvar button {
+  flex: 1;
+  font-size: 14px;
+  padding: 9px;
+}
+.salvar small {
+  width: 100%;
+}
+@media (min-width: 650px) {
+  .modelo {
+    height: 400px;
+  }
+  .editor {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.partida {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  overflow: auto;
+  height: 100dvh;
+  background: #eef3ff;
+  padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+.partida > a {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+}
+.cena {
+  position: relative;
+  height: clamp(240px, 58dvh, 760px);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.cena canvas {
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.cena:after {
+  content: "";
+  position: absolute;
+  inset: 50%;
+  width: 6px;
+  height: 6px;
+  border: 2px solid white;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.selo {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background: var(--grad);
+  color: white;
+  padding: 12px;
+}
+.toque {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .toque {
+    display: grid;
+    grid-template-columns: 78px 1fr 1fr;
+    user-select: none;
+    touch-action: none;
+  }
+  .toque .joy {
+    grid-row: span 2;
+    border-radius: 50%;
+    font-size: 32px;
+    touch-action: none;
+    background: var(--grad);
+    color: white;
+    align-self: center;
+    height: 74px;
+  }
+}
+.ranking > div > div {
+  width: 100%;
+  margin: 12px 0;
+}
+@media (max-height: 580px) {
+  .previa {
+    position: relative;
+    top: auto;
+  }
+  .salvar {
+    position: relative;
+    bottom: auto;
+  }
+}
+.painel input + label {
+  top: 12px;
+  margin: 0;
+  font-size: 15px;
+}
+.painel input:focus + label,
+.painel input:not(:placeholder-shown) + label {
+  transform: translateY(-22px);
+  font-size: 13px;
+  z-index: 3;
+}
+.painel input {
+  scroll-margin-block: 100px 140px;
+}
+.painel .chat + form input {
+  margin-bottom: 0;
+}
+.amostras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 6px;
+}
+.amostras button {
+  font-size: 13px;
+  color: #383d58;
+  background: #eef3ff;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.amostras span {
+  display: block;
+  aspect-ratio: 1;
+  max-height: 118px;
+  background: center/contain no-repeat;
+}
+.amostras small {
+  display: block;
+}
+.amostras button[aria-pressed="true"] {
+  background: #d6e4ff;
+  border-color: #625bec;
+}
+.modelo canvas {
+  height: 100%;
+  display: block;
+  margin: auto;
+  object-fit: contain;
+}
+.mapa {
+  width: 100%;
+  max-height: 54dvh;
+  background: #d6e4ff;
+  border-radius: 18px;
+}
+.vitais {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 14px;
+  font-size: 14px;
+}
+.sala summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.sala [role="status"]:not(:empty) {
+  display: block;
+  top: 48px;
+}
+.cena strong {
+  position: absolute;
+  inset: 15px;
+  color: white;
+  pointer-events: none;
+}
+.partida > a {
+  display: flex;
+  width: fit-content;
+  margin-left: auto;
+}
+.quadro,
+.imersivo {
+  position: relative;
+  isolation: isolate;
+  background: #15393e;
+  border-radius: 18px;
+}
+.imersivo,
+.atlasMax {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  height: 100dvh;
+  width: 100vw;
+  overscroll-behavior: none;
+  border-radius: 0;
+}
+body:has(.imersivo),
+body:has(.atlasMax) {
+  overflow: hidden;
+}
+.imersivo .cena {
+  height: 100%;
+  border-radius: 0;
+}
+.hud,
+.mini,
+.atlas,
+.erroGpu {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+}
+.mini {
+  left: max(10px, env(safe-area-inset-left));
+  right: auto;
+  width: clamp(75px, 16vw, 116px);
+  aspect-ratio: 1;
+  border: 2px solid #fff9;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+}
+.hud {
+  display: grid;
+  gap: 4px;
+}
+.hud button,
+.hud select,
+.atlas button,
+.atlasMax button,
+.imersivo .toque button {
+  color: white;
+  background: #102a31dc;
+  border: 1px solid #fff5;
+  border-radius: 13px;
+  margin: 0;
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 13px;
+  width: auto;
+}
+.atlas,
+.atlasMax,
+.erroGpu {
+  background: #144b60;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  z-index: 2147483640;
+  padding: max(5px, env(safe-area-inset-top)) 6px
+    max(6px, env(safe-area-inset-bottom));
+  border-radius: 12px;
+}
+.atlas,
+.erroGpu {
+  inset: 0;
+}
+.atlas canvas,
+.atlasMax canvas,
+.mini canvas {
+  touch-action: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1;
+  display: block;
+}
+.atlas > div,
+.atlasMax > div {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.imersivo .toque {
+  position: absolute;
+  inset: auto max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+  pointer-events: none;
+}
+.imersivo .toque button {
+  pointer-events: auto;
+}
+.imersivo .toque .joy {
+  width: 78px;
+}

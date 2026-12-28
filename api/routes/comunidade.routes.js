@@ -4,7 +4,7 @@ const router = express.Router();
 const { auth } = require("../middlewares/auth");
 
 router.post("/comunidade", auth, comunidadeController.criarComunidade);
-router.get("/comunidade", comunidadeController.listarComunidades);
+router.get("/comunidade", (req,res,next)=>req.query.painel==="1"?auth(req,res,next):next(), comunidadeController.listarComunidades);
 router.get("/comunidade/:id", comunidadeController.obterComunidade);
 router.get("/comunidade/slug/:slug", comunidadeController.obterComunidadePorSlug);
 router.post("/comunidade/:id/entrar", auth, comunidadeController.entrarComunidade);

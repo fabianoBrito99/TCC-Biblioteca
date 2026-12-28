@@ -89,6 +89,7 @@ app.use("/api", avaliacaoRoutes);
 app.use("/api", sugestoesRoutes);
 app.use("/api", doelivroRoutes);
 app.use("/api", comunidadeRoutes);
+app.use("/api/temporadas", require("./temporadas/router"));
 app.use("/api", notificacoesRoutes);
 app.use("/api", relatorioRoutes);
 app.use("/api", indicacoesRoutes);
@@ -102,6 +103,7 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`API iniciada na porta ${PORT}`);
 });
+require("./temporadas/tempo")(server);

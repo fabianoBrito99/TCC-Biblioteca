@@ -1,0 +1,85 @@
+TAP version 13
+# Subtest: Terra · coleta, colaboração, reparo, ataque e barco
+ok 1 - Terra · coleta, colaboração, reparo, ataque e barco
+  ---
+  duration_ms: 25.781701
+  ...
+# Subtest: Reconstrução · materiais compartilhados e vitória
+ok 2 - Reconstrução · materiais compartilhados e vitória
+  ---
+  duration_ms: 5.697288
+  ...
+# Subtest: Ninguém fica para trás · espera, recuperação e chegada
+ok 3 - Ninguém fica para trás · espera, recuperação e chegada
+  ---
+  duration_ms: 7.152171
+  ...
+# Subtest: Confronto · turnos PvP e NPC
+ok 4 - Confronto · turnos PvP e NPC
+  ---
+  duration_ms: 5.108855
+  ...
+# Subtest: Dedução · sigilo, sabotagem, votação e revelação
+ok 5 - Dedução · sigilo, sabotagem, votação e revelação
+  ---
+  duration_ms: 2.041112
+  ...
+# Subtest: Jornada · ultrapassagem e chegada
+ok 6 - Jornada · ultrapassagem e chegada
+  ---
+  duration_ms: 1.669244
+  ...
+# Subtest: Desafios · recusa, contraproposta, liquidação única e prazo
+ok 7 - Desafios · recusa, contraproposta, liquidação única e prazo
+  ---
+  duration_ms: 7.764839
+  ...
+# Subtest: Jornada de um dia aguarda o segundo competidor, exceto no modo solo
+ok 8 - Jornada de um dia aguarda o segundo competidor, exceto no modo solo
+  ---
+  duration_ms: 3.966832
+  ...
+# Subtest: Receitas consomem materiais e cada modo valida o equipamento
+ok 9 - Receitas consomem materiais e cada modo valida o equipamento
+  ---
+  duration_ms: 9.765161
+  ...
+# Subtest: Travessia Ararate–Cedros com passageiro, carga, âncora e salvamento
+ok 10 - Travessia Ararate–Cedros com passageiro, carga, âncora e salvamento
+  ---
+  duration_ms: 9.432853
+  ...
+# Subtest: Pesca com janela de fisgada, cultivo, fogueira e descanso
+ok 11 - Pesca com janela de fisgada, cultivo, fogueira e descanso
+  ---
+  duration_ms: 6.781084
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 109.392222
+TAP version 13
+# Subtest: Costa, rios, mapa e validação de navegação coincidem
+ok 1 - Costa, rios, mapa e validação de navegação coincidem
+  ---
+  duration_ms: 207.175216
+  ...
+# Subtest: Desembarque em terra e canais livres nas sete regiões
+ok 2 - Desembarque em terra e canais livres nas sete regiões
+  ---
+  duration_ms: 0.414231
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 219.22887

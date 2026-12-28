@@ -193,3 +193,6 @@
     height: min(62vh, 520px);
   }
 }
+.comentariosContainer{height:auto;padding:12px;border-radius:18px}
+.mensagensArea{order:3;overflow:visible}
+.comentarioContainer{padding:12px 0;border-top:1px solid #e4e8fb}

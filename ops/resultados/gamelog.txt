@@ -1,0 +1,7 @@
+WebGL [ 702, 330, true ]
+Movimento 3.568 Coleta 3
+Sessão do Chromium interrompida Partida
+WebGL [ 702, 330, true ]
+Movimento 3.568 Coleta 2
+Oficina e cartas OK
+OK Partida

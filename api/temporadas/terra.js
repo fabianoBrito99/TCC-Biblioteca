@@ -1,0 +1,351 @@
+const ilhas = require("../../src/lib/ilhas.json");
+const { exigir } = require("./regras");
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const { costa, rio, regiao } = require("../../src/lib/relevo");
+const margem = (x, z) => -costa(x, z, regiao(x, z));
+const ilha = (x, z) => (margem(x, z) > 0 ? -1 : regiao(x, z));
+const doce = (x, z) => ilha(x, z) >= 0 && rio(x, z, regiao(x, z)) < 0;
+const agua = (x, z) => ilha(x, z) < 0 || doce(x, z);
+const frota = {
+  Jangada: [1, 4, 3],
+  Canoa: [1, 7, 6],
+  Barco: [3, 18, 5],
+  Veleiro: [5, 36, 7],
+};
+const barco = (o) => o && Object.hasOwn(frota, o.tipo);
+const especies = [
+  ["Ovelha", "Cabra", "Coelho"],
+  ["Cervo", "Lobo", "Javali"],
+  ["Cabra", "Galinha"],
+  ["Cabra", "Lobo"],
+  ["Vaca", "Cavalo", "Galinha", "Ovelha"],
+  ["Cervo", "Coelho"],
+  ["Cabra", "Coelho"],
+];
+function iniciar(w, t) {
+  if (w.modo >= 3 || w.ilhas) return;
+  w.ilhas = ilhas;
+  w.dias = t.dias;
+  w.semente = t.id || 1;
+  w.fauna = [];
+  w.hortas = [];
+  w.pactos = [];
+  let n = w.semente;
+  const rnd = () =>
+    (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296;
+  ilhas.forEach(([, x, z, r], i) => {
+    for (let j = 0; j < 6; j++) {
+      const a = j * 1.047;
+      w.fauna.push({
+        x: x + Math.sin(a) * 9,
+        z: z + Math.cos(a) * 9,
+        ilha: i,
+        tipo: especies[i][j % especies[i].length],
+      });
+    }
+    if (!i) return;
+    for (let j = 0; j < (i === 1 ? 100 : 48); j++) {
+      const a = rnd() * 6.28,
+        d = 4 + rnd() * (r - 6),
+        u = x + d * Math.cos(a),
+        v = z + d * Math.sin(a);
+      if (!agua(u, v) && Math.abs(u - x) > 1.2 && Math.abs(v - z) > 1.2)
+        w.recursos.push({
+          x: u,
+          z: v,
+          golpes: 0,
+          tipo:
+            j % 3 === 0
+              ? "tronco"
+              : j % 5 === 0
+                ? "fibra"
+                : j % 4 === 0
+                  ? "alimento"
+                  : i === 1
+                    ? "tronco"
+                    : i === 3
+                      ? "minério"
+                      : "pedra",
+        });
+    }
+  });
+}
+function preparar(p) {
+  p.vitais ??= { energia: 100, fome: 0, sede: 0, resistencia: 100 };
+  for (const k of [
+    "água",
+    "peixe",
+    "refeição",
+    "leite",
+    "semente",
+    "vara",
+    "rede",
+    "viga",
+    "remo",
+    "tecido",
+  ])
+    p.mochila[k] ??= k === "água" ? 2 : k === "semente" ? 3 : 0;
+}
+function atualizar(w, now, online) {
+  if (!w.ilhas) return;
+  const ativos = Object.values(w.jogadores).filter((p) => online.has(p.id));
+  for (const p of ativos) {
+    preparar(p);
+    const v = p.vitais;
+    v.fome = Math.min(100, v.fome + 0.22);
+    v.sede = Math.min(100, v.sede + (w.clima === "Sol" ? 0.32 : 0.17));
+    v.energia = Math.max(
+      0,
+      v.energia - (v.sede > 75 || v.fome > 75 ? 0.85 : 0.12),
+    );
+    v.resistencia = Math.min(v.energia, v.resistencia + 2);
+  }
+  for (const [i, a] of w.fauna.entries()) {
+    if (a.volta > now) continue;
+    const perto = ativos.find((p) => dist(p, a) < 5),
+      dono = ativos.find((p) => a.dono === p.id);
+    const [, x, z, r] = ilhas[a.ilha],
+      ang = (i % 3) + w.passo * 0.25;
+    let dx = Math.sin(ang) * 0.75,
+      dz = Math.cos(ang) * 0.75;
+    a.estado = w.passo % 7 < 2 ? "Pastando" : "Caminhando";
+    if (dono && dist(dono, a) > 2) {
+      dx = dono.x - a.x;
+      dz = dono.z - a.z;
+      a.estado = "Seguindo";
+    } else if (perto && !a.dono) {
+      const sinal = ["Lobo", "Javali"].includes(a.tipo) ? -1 : 1;
+      dx = (a.x - perto.x) * sinal;
+      dz = (a.z - perto.z) * sinal;
+      a.estado = sinal === 1 ? "Fugindo" : "Defendendo";
+      if (sinal < 0 && dist(a, perto) < 2)
+        perto.vitais.energia = Math.max(0, perto.vitais.energia - 3);
+    } else if (w.passo % 7 < 2) continue;
+    const f = Math.max(1, Math.hypot(dx, dz) / 1.4),
+      u = a.x + dx / f,
+      v = a.z + dz / f;
+    if (Math.hypot(u - x, v - z) < r - 2 && !agua(u, v)) {
+      a.x = u;
+      a.z = v;
+    }
+  }
+  if (["Chuva", "Tempestade"].includes(w.clima) && w.passo % 8 === 0)
+    for (const o of w.obras)
+      if (
+        o.vida > 1 &&
+        (o.solo === "Areia" ||
+          (w.clima === "Tempestade" && o.solo === "Solo") ||
+          (barco(o) && !o.ancora))
+      )
+        o.vida--;
+}
+const receitas = {
+  vara: { tronco: 1, fibra: 1 },
+  rede: { fibra: 3 },
+  viga: { tábua: 2 },
+  remo: { tábua: 1 },
+  tecido: { fibra: 2 },
+};
+function executar(w, p, b, now, online) {
+  exigir(w.ilhas, "Apenas no arquipélago.");
+  preparar(p);
+  const m = p.mochila,
+    v = p.vitais,
+    o = w.obras[p.barco - 1],
+    a = w.fauna[b.indice];
+  const perto = (tipo) =>
+    w.obras.some((r) => r.tipo === tipo && r.vida && dist(r, p) < 5);
+  const consumir = (k, n = 1) => {
+    exigir(m[k] >= n, "Falta " + k);
+    m[k] -= n;
+  };
+  const animal = () =>
+    exigir(a && !(a.volta > now) && dist(p, a) < 5, "Aproxime-se do animal.");
+  const costa = margem(p.x, p.z);
+  switch (b.tipo) {
+    case "água":
+      exigir(
+        perto("Poço") ||
+          perto("Reservatório") ||
+          Array.from({ length: 24 }, (_, i) => i * 0.262).some((t) =>
+            doce(p.x + Math.sin(t) * 2, p.z + Math.cos(t) * 2),
+          ),
+        "Procure uma nascente ou poço. O oceano é salgado.",
+      );
+      m.água++;
+      break;
+    case "beber":
+      consumir("água");
+      v.sede = Math.max(0, v.sede - 40);
+      break;
+    case "comer": {
+      const k = m.refeição ? "refeição" : m.leite ? "leite" : "alimento";
+      consumir(k);
+      v.fome = Math.max(0, v.fome - (k === "refeição" ? 60 : 25));
+      v.energia = Math.min(100, v.energia + 20);
+      break;
+    }
+    case "preparar":
+      exigir(
+        perto("Fogueira") || perto("Casa"),
+        "Aproxime-se de uma fogueira ou casa.",
+      );
+      consumir(m.peixe ? "peixe" : "alimento");
+      m.refeição++;
+      break;
+    case "descansar":
+      exigir(!p.barco, "Desembarque antes de descansar.");
+      v.energia = Math.min(
+        100,
+        v.energia +
+          (perto("Casa") || perto("Fogueira") || perto("Cama") ? 65 : 12),
+      );
+      v.resistencia = v.energia;
+      break;
+    case "lançar":
+      exigir(m.vara || m.rede, "Fabrique uma vara ou rede.");
+      exigir(
+        p.barco ||
+          costa >= -3 ||
+          Math.hypot(p.x + 15, p.z + 7) < 8 ||
+          (Math.abs(p.x - 12) < 4 && p.z < 4 && p.z > -26),
+        "Aproxime-se de uma margem.",
+      );
+      p.pesca = now + 2500 + Math.floor(Math.random() * 2800);
+      break;
+    case "puxar":
+      exigir(
+        p.pesca && now >= p.pesca && now < p.pesca + 5500,
+        "Recolha durante a fisgada.",
+      );
+      p.pesca = 0;
+      m.peixe += (m.rede ? 2 : 1) + (costa > 6 ? 1 : 0);
+      w.eventos.unshift(
+        p.nome +
+          " pescou " +
+          (costa > 6
+            ? "um peixe raro"
+            : w.clima === "Chuva"
+              ? "uma carpa"
+              : "uma tilápia"),
+      );
+      w.eventos.length = Math.min(w.eventos.length, 16);
+      break;
+    case "descartar":
+      exigir(typeof b.item === "string" && Object.hasOwn(m, b.item));
+      consumir(b.item);
+      break;
+    case "desequipar":
+      p.equipado = "mãos";
+      break;
+    case "regar": {
+      const h = w.hortas.find((h) => dist(h, p) < 3 && h.pronta > now);
+      exigir(h, "Procure um plantio em crescimento.");
+      consumir("água");
+      h.pronta = Math.max(now, h.pronta - 15000);
+      break;
+    }
+    case "plantar":
+      exigir(
+        !agua(p.x, p.z) && !w.hortas.some((h) => dist(p, h) < 1.6),
+        "Busque terra livre.",
+      );
+      consumir("semente");
+      consumir("água");
+      w.hortas.push({
+        x: p.x,
+        z: p.z,
+        dono: p.id,
+        pronta:
+          now +
+          (w.clima === "Chuva" ? 30000 : 60000) * Math.min(3, w.dias / 10),
+      });
+      break;
+    case "colher": {
+      const i = w.hortas.findIndex((h) => dist(p, h) < 3 && h.pronta <= now);
+      exigir(i >= 0, "Cultivo distante ou em crescimento.");
+      w.hortas.splice(i, 1);
+      m.alimento += 3;
+      m.semente += 2;
+      break;
+    }
+    case "domar":
+      animal();
+      exigir(
+        !a.dono && !["Lobo", "Javali", "Cervo"].includes(a.tipo),
+        "Não domesticável.",
+      );
+      consumir("alimento");
+      a.dono = p.id;
+      break;
+    case "ordenhar":
+      animal();
+      exigir(
+        a.dono === p.id &&
+          ["Cabra", "Vaca", "Ovelha"].includes(a.tipo) &&
+          !(a.ordenha > now),
+        "Requer animal próprio e intervalo de um minuto.",
+      );
+      a.ordenha = now + 60000;
+      m.leite++;
+      break;
+    case "caçar":
+      animal();
+      exigir(!a.dono, "Animal protegido.");
+      a.volta = now + 180000;
+      m.alimento += 2;
+      break;
+    case "ancorar":
+      exigir(o?.piloto === p.id, "Apenas o piloto.");
+      o.ancora = !o.ancora;
+      break;
+    case "guardar":
+    case "buscar": {
+      const deposito =
+        o ||
+        w.obras.find((r) => r.tipo === "Armazém" && r.vida && dist(p, r) < 4);
+      exigir(
+        deposito && typeof b.item === "string" && Object.hasOwn(m, b.item),
+        "Procure um armazém ou barco.",
+      );
+      const carga = (deposito.carga ??= {});
+      if (b.tipo === "guardar") {
+        exigir(
+          Object.values(carga).reduce((s, x) => s + x, 0) <
+            (o ? frota[o.tipo][1] : 100),
+          "Lotado.",
+        );
+        consumir(b.item);
+        carga[b.item] = (carga[b.item] || 0) + 1;
+      } else {
+        exigir(carga[b.item] > 0, "Sem estoque.");
+        carga[b.item]--;
+        m[b.item]++;
+      }
+      break;
+    }
+    case "aliança":
+      exigir(
+        w.jogadores[b.alvo] && p.id !== b.alvo && online.has(b.alvo),
+        "Escolha outro participante online.",
+      );
+      if (!w.pactos.some(([x, y]) => x === p.id && y === b.alvo))
+        w.pactos.push([p.id, b.alvo]);
+      break;
+    default:
+      exigir(false, "Ação desconhecida.");
+  }
+}
+module.exports = {
+  iniciar,
+  preparar,
+  executar,
+  atualizar,
+  agua,
+  barco,
+  ilha,
+  ilhas,
+  margem,
+  frota,
+  receitas,
+};

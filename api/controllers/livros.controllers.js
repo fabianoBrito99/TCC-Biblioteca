@@ -1073,6 +1073,7 @@ async function update(request, response) {
 
 
 module.exports = {
+  salvarImagemNoDisco,
   show,
   list,
   create,

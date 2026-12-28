@@ -8,6 +8,7 @@ interface UsuarioProgresso {
 }
 
 interface ProgressoObjetivoProps {
+  corredores?: UsuarioProgresso[];
   idObjetivo: number;
   tipoMeta: "paginas" | "capitulos";
   progressoAtualizado: boolean;
@@ -28,6 +29,7 @@ const ESPACO_ENTRE_CACTOS = 220;
 
 const ProgressoObjetivo: React.FC<ProgressoObjetivoProps> = ({
   idObjetivo,
+  corredores,
   tipoMeta,
   progressoAtualizado,
   paginasInseridas,
@@ -47,7 +49,7 @@ const ProgressoObjetivo: React.FC<ProgressoObjetivoProps> = ({
   const [animacaoAtiva, setAnimacaoAtiva] = useState(false);
   const [usuarioAnimando, setUsuarioAnimando] = useState<string>("");
   const [paginasAnimacao, setPaginasAnimacao] = useState(0);
-  const unidade = tipoMeta === "capitulos" ? "capítulos" : "páginas";
+  const unidade = corredores ? "pontos de leitura" : tipoMeta === "capitulos" ? "capítulos" : "páginas";
 
  
 
@@ -453,6 +455,7 @@ const ProgressoObjetivo: React.FC<ProgressoObjetivoProps> = ({
 
   // Carrega progresso ao montar / quando idObjetivo muda
   useEffect(() => {
+    if(!idObjetivo)return;
     const carregarProgressoInicial = async () => {
       try {
         const res = await fetch(
@@ -469,6 +472,18 @@ const ProgressoObjetivo: React.FC<ProgressoObjetivoProps> = ({
 
     carregarProgressoInicial();
   }, [idObjetivo, memorizarProgresso]);
+
+  useEffect(()=>{
+    if(!corredores)return;
+    const anterior=progressoAnteriorRef.current;
+    const mudou=corredores.find(c=>c.paginas_lidas>(anterior.get(c.nome_login)??0));
+    setUsuarios(corredores);
+    memorizarProgresso(corredores);
+    if(mudou){
+      const delta=mudou.paginas_lidas-(anterior.get(mudou.nome_login)??0);
+      iniciarAnimacao(mudou.nome_login,Math.min(4,Math.max(1,Math.ceil(delta/25))),corredores);
+    }
+  },[corredores,memorizarProgresso,iniciarAnimacao]);
 
   // Recarrega quando houver atualização e dispara animação
   useEffect(() => {

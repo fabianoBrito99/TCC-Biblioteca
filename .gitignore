@@ -42,3 +42,5 @@ next-env.d.ts
 xmrig-auto.tar.gz
 public/csf.txt
 public/csf.txt
+/.backup-comunidade/
+/api/node_modules/

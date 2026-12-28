@@ -1,4 +1,5 @@
 "use client";
+import Painel from "../Painel";
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Comentarios from "@/componentes/comunidade/comentarios";
@@ -59,7 +60,9 @@ export default function ComunidadeDetalhesPage() {
   const [comunidadeId, setComunidadeId] = useState<number | null>(null);
   const [resolvendoComunidade, setResolvendoComunidade] = useState(true);
   const [idObjetivo, setIdObjetivo] = useState<number | null>(null);
-  const [objetivoAtivo, setObjetivoAtivo] = useState<ObjetivoAtivo | null>(null);
+  const [objetivoAtivo, setObjetivoAtivo] = useState<ObjetivoAtivo | null>(
+    null,
+  );
   const [tipoMeta, setTipoMeta] = useState<"paginas" | "capitulos">("paginas");
   const [loadingObjetivo, setLoadingObjetivo] = useState(true);
   const [editandoObjetivo, setEditandoObjetivo] = useState(false);
@@ -75,7 +78,9 @@ export default function ComunidadeDetalhesPage() {
 
   const [userId, setUserId] = useState<number | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [nivelAcesso, setNivelAcesso] = useState<"admin" | "auxiliar" | "membro">("membro");
+  const [nivelAcesso, setNivelAcesso] = useState<
+    "admin" | "auxiliar" | "membro"
+  >("membro");
   const [participantes, setParticipantes] = useState<Participante[]>([]);
   const [progressoAtualizado, setProgressoAtualizado] = useState(false);
   const [paginasInseridas, setPaginasInseridas] = useState<number>(0);
@@ -112,7 +117,9 @@ export default function ComunidadeDetalhesPage() {
         return;
       }
       try {
-        const res = await fetch(`${API_PROXY}/comunidade/slug/${routeCommunityKey}`);
+        const res = await fetch(
+          `${API_PROXY}/comunidade/slug/${routeCommunityKey}`,
+        );
         if (!res.ok) throw new Error("Comunidade não encontrada");
         const data = await res.json();
         setComunidadeId(Number(data.id_comunidade));
@@ -131,7 +138,9 @@ export default function ComunidadeDetalhesPage() {
     if (!comunidadeId) return;
 
     try {
-      const res = await fetch(`${API_PROXY}/comunidade/${comunidadeId}/objetivo-ativo2`);
+      const res = await fetch(
+        `${API_PROXY}/comunidade/${comunidadeId}/objetivo-ativo2`,
+      );
       if (!res.ok) {
         setIdObjetivo(null);
         return;
@@ -139,7 +148,9 @@ export default function ComunidadeDetalhesPage() {
       const data = await res.json();
       if (data.idObjetivo) {
         setIdObjetivo(Number(data.idObjetivo));
-        setTipoMeta(data.objetivo?.tipo_meta === "capitulos" ? "capitulos" : "paginas");
+        setTipoMeta(
+          data.objetivo?.tipo_meta === "capitulos" ? "capitulos" : "paginas",
+        );
         const objetivo = data.objetivo as ObjetivoAtivo;
         setObjetivoAtivo(objetivo);
         setFormObjetivo({
@@ -148,7 +159,8 @@ export default function ComunidadeDetalhesPage() {
           data_inicio: objetivo?.data_inicio || "",
           data_fim: objetivo?.data_fim || "",
           total_meta: Number(objetivo?.total_meta || 0),
-          tipo_meta: objetivo?.tipo_meta === "capitulos" ? "capitulos" : "paginas",
+          tipo_meta:
+            objetivo?.tipo_meta === "capitulos" ? "capitulos" : "paginas",
         });
       } else {
         setIdObjetivo(null);
@@ -173,7 +185,9 @@ export default function ComunidadeDetalhesPage() {
   const fetchParticipantes = useCallback(async () => {
     if (!comunidadeId) return;
     try {
-      const response = await fetch(`${API_PROXY}/comunidade/${comunidadeId}/participantes`);
+      const response = await fetch(
+        `${API_PROXY}/comunidade/${comunidadeId}/participantes`,
+      );
       if (!response.ok) throw new Error("Erro ao buscar participantes");
       const data = await response.json();
       const lista = Array.isArray(data) ? data : [];
@@ -198,7 +212,7 @@ export default function ComunidadeDetalhesPage() {
 
     try {
       const response = await fetch(
-        `${API_PROXY}/comunidade/objetivo/${idObjetivo}/progresso`
+        `${API_PROXY}/comunidade/objetivo/${idObjetivo}/progresso`,
       );
 
       if (!response.ok) throw new Error("Erro ao buscar progresso");
@@ -224,7 +238,7 @@ export default function ComunidadeDetalhesPage() {
   const fetchEstatisticasIdade = useCallback(async () => {
     try {
       const response = await fetch(
-        `${API_PROXY}/comunidade/${comunidadeId}/estatisticas/idade`
+        `${API_PROXY}/comunidade/${comunidadeId}/estatisticas/idade`,
       );
       if (!response.ok) throw new Error("Erro ao buscar estatísticas de idade");
       const data = await response.json();
@@ -253,19 +267,28 @@ export default function ComunidadeDetalhesPage() {
     fetchProgresso();
     fetchEstatisticasIdade();
     fetchParticipantes();
-  }, [comunidadeId, fetchComunidade, fetchProgresso, fetchEstatisticasIdade, fetchParticipantes]);
+  }, [
+    comunidadeId,
+    fetchComunidade,
+    fetchProgresso,
+    fetchEstatisticasIdade,
+    fetchParticipantes,
+  ]);
 
   const handleFinalizarObjetivo = async () => {
     if (!idObjetivo) return;
     const confirmou = window.confirm(
-      "Deseja encerrar este desafio agora? Após isso será possível criar um novo objetivo."
+      "Deseja encerrar este desafio agora? Após isso será possível criar um novo objetivo.",
     );
     if (!confirmou) return;
 
     try {
-      const response = await fetch(`${API_PROXY}/comunidade/objetivo/${idObjetivo}/finalizar`, {
-        method: "PATCH",
-      });
+      const response = await fetch(
+        `${API_PROXY}/comunidade/objetivo/${idObjetivo}/finalizar`,
+        {
+          method: "PATCH",
+        },
+      );
       const data = await response.json();
       if (!response.ok) {
         alert(data.error || "Não foi possível finalizar o desafio.");
@@ -283,20 +306,23 @@ export default function ComunidadeDetalhesPage() {
     if (!idObjetivo) return;
     try {
       setSalvandoObjetivo(true);
-      const response = await fetch(`${API_PROXY}/comunidade/objetivo/${idObjetivo}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${API_PROXY}/comunidade/objetivo/${idObjetivo}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            titulo: formObjetivo.titulo,
+            descricao: formObjetivo.descricao,
+            data_inicio: formObjetivo.data_inicio,
+            data_fim: formObjetivo.data_fim,
+            total_paginas: formObjetivo.total_meta,
+            tipo_meta: formObjetivo.tipo_meta,
+          }),
         },
-        body: JSON.stringify({
-          titulo: formObjetivo.titulo,
-          descricao: formObjetivo.descricao,
-          data_inicio: formObjetivo.data_inicio,
-          data_fim: formObjetivo.data_fim,
-          total_paginas: formObjetivo.total_meta,
-          tipo_meta: formObjetivo.tipo_meta,
-        }),
-      });
+      );
       const data = await response.json();
       if (!response.ok) {
         alert(data.error || "Não foi possível editar o objetivo.");
@@ -317,9 +343,12 @@ export default function ComunidadeDetalhesPage() {
     const ok = window.confirm("Deseja sair desta comunidade?");
     if (!ok) return;
     try {
-      const response = await fetch(`${API_PROXY}/comunidade/${comunidadeId}/sair`, {
-        method: "POST",
-      });
+      const response = await fetch(
+        `${API_PROXY}/comunidade/${comunidadeId}/sair`,
+        {
+          method: "POST",
+        },
+      );
       const data = await response.json();
       if (!response.ok) {
         alert(data.error || "Não foi possível sair da comunidade.");
@@ -333,7 +362,9 @@ export default function ComunidadeDetalhesPage() {
 
   const handleExcluirComunidade = async () => {
     if (!comunidadeId) return;
-    const ok = window.confirm("Tem certeza que deseja excluir esta comunidade? Essa ação não pode ser desfeita.");
+    const ok = window.confirm(
+      "Tem certeza que deseja excluir esta comunidade? Essa ação não pode ser desfeita.",
+    );
     if (!ok) return;
     try {
       const response = await fetch(`${API_PROXY}/comunidade/${comunidadeId}`, {
@@ -353,224 +384,283 @@ export default function ComunidadeDetalhesPage() {
   return (
     <div className={styles.containerComu}>
       {resolvendoComunidade && <p>Carregando comunidade...</p>}
-      {!resolvendoComunidade && !comunidadeId && <p>Comunidade não encontrada.</p>}
-      {comunidade && (
-        <>
-          <h1>{comunidade.nome}</h1>
-          <p>{comunidade.descricao}</p>
-          <p className={styles.nivelAtual}>
-            Seu nível na comunidade:{" "}
-            <strong>
-              {nivelAcesso === "admin" ? "Admin" : nivelAcesso === "auxiliar" ? "Auxiliar" : "Membro"}
-            </strong>
-          </p>
+      {!resolvendoComunidade && !comunidadeId && (
+        <p>Comunidade não encontrada.</p>
+      )}
+      {comunidade && comunidadeId && (
+        <Painel
+          key={comunidadeId}
+          id={comunidadeId}
+          classica={
+            <>
+              <div>
+                {loadingObjetivo ? (
+                  <p>Carregando objetivo...</p>
+                ) : idObjetivo ? (
+                  <>
+                    {objetivoAtivo && (
+                      <div className={styles.objetivoCard}>
+                        <h3>{objetivoAtivo.titulo}</h3>
+                        <p>{objetivoAtivo.descricao}</p>
+                        <p>
+                          Meta: <strong>{objetivoAtivo.total_meta}</strong>{" "}
+                          {objetivoAtivo.tipo_meta === "capitulos"
+                            ? "capítulos"
+                            : "páginas"}
+                        </p>
+                        <p>
+                          Período:{" "}
+                          {new Date(
+                            objetivoAtivo.data_inicio,
+                          ).toLocaleDateString()}{" "}
+                          até{" "}
+                          {new Date(
+                            objetivoAtivo.data_fim,
+                          ).toLocaleDateString()}
+                        </p>
+                        {isAdmin && (
+                          <div className={styles.objetivoAcoes}>
+                            <button
+                              className={styles.editarObjetivoBtn}
+                              onClick={() =>
+                                setEditandoObjetivo((prev) => !prev)
+                              }
+                            >
+                              {editandoObjetivo
+                                ? "Fechar edição"
+                                : "Editar objetivo"}
+                            </button>
+                            <button
+                              className={styles.finalizarObjetivoBtn}
+                              onClick={handleFinalizarObjetivo}
+                            >
+                              Encerrar desafio agora
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
-          <div>
-            {loadingObjetivo ? (
-              <p>Carregando objetivo...</p>
-            ) : idObjetivo ? (
-              <>
-                {objetivoAtivo && (
-                  <div className={styles.objetivoCard}>
-                    <h3>{objetivoAtivo.titulo}</h3>
-                    <p>{objetivoAtivo.descricao}</p>
-                    <p>
-                      Meta: <strong>{objetivoAtivo.total_meta}</strong>{" "}
-                      {objetivoAtivo.tipo_meta === "capitulos" ? "capítulos" : "páginas"}
-                    </p>
-                    <p>
-                      Período: {new Date(objetivoAtivo.data_inicio).toLocaleDateString()} até{" "}
-                      {new Date(objetivoAtivo.data_fim).toLocaleDateString()}
-                    </p>
-                    {isAdmin && (
-                      <div className={styles.objetivoAcoes}>
+                    {isAdmin && editandoObjetivo && (
+                      <div className={styles.edicaoObjetivoBox}>
+                        <h4>Editar objetivo</h4>
+                        <input
+                          value={formObjetivo.titulo}
+                          onChange={(e) =>
+                            setFormObjetivo((prev) => ({
+                              ...prev,
+                              titulo: e.target.value,
+                            }))
+                          }
+                          placeholder="Título"
+                        />
+                        <input
+                          value={formObjetivo.descricao}
+                          onChange={(e) =>
+                            setFormObjetivo((prev) => ({
+                              ...prev,
+                              descricao: e.target.value,
+                            }))
+                          }
+                          placeholder="Descrição"
+                        />
+                        <div className={styles.linhaEdicao}>
+                          <input
+                            type="date"
+                            value={formObjetivo.data_inicio}
+                            onChange={(e) =>
+                              setFormObjetivo((prev) => ({
+                                ...prev,
+                                data_inicio: e.target.value,
+                              }))
+                            }
+                          />
+                          <input
+                            type="date"
+                            value={formObjetivo.data_fim}
+                            onChange={(e) =>
+                              setFormObjetivo((prev) => ({
+                                ...prev,
+                                data_fim: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className={styles.linhaEdicao}>
+                          <select
+                            value={formObjetivo.tipo_meta}
+                            onChange={(e) =>
+                              setFormObjetivo((prev) => ({
+                                ...prev,
+                                tipo_meta: e.target.value as
+                                  "paginas" | "capitulos",
+                              }))
+                            }
+                          >
+                            <option value="paginas">Páginas</option>
+                            <option value="capitulos">Capítulos</option>
+                          </select>
+                          <input
+                            type="number"
+                            value={formObjetivo.total_meta}
+                            onChange={(e) =>
+                              setFormObjetivo((prev) => ({
+                                ...prev,
+                                total_meta: Number(e.target.value),
+                              }))
+                            }
+                            placeholder="Total"
+                          />
+                        </div>
                         <button
-                          className={styles.editarObjetivoBtn}
-                          onClick={() => setEditandoObjetivo((prev) => !prev)}
+                          className={styles.salvarEdicaoBtn}
+                          onClick={handleSalvarEdicaoObjetivo}
+                          disabled={salvandoObjetivo}
                         >
-                          {editandoObjetivo ? "Fechar edição" : "Editar objetivo"}
-                        </button>
-                        <button
-                          className={styles.finalizarObjetivoBtn}
-                          onClick={handleFinalizarObjetivo}
-                        >
-                          Encerrar desafio agora
+                          {salvandoObjetivo ? "Salvando..." : "Salvar edição"}
                         </button>
                       </div>
                     )}
-                  </div>
-                )}
 
-                {isAdmin && editandoObjetivo && (
-                  <div className={styles.edicaoObjetivoBox}>
-                    <h4>Editar objetivo</h4>
-                    <input
-                      value={formObjetivo.titulo}
-                      onChange={(e) =>
-                        setFormObjetivo((prev) => ({ ...prev, titulo: e.target.value }))
-                      }
-                      placeholder="Título"
-                    />
-                    <input
-                      value={formObjetivo.descricao}
-                      onChange={(e) =>
-                        setFormObjetivo((prev) => ({ ...prev, descricao: e.target.value }))
-                      }
-                      placeholder="Descrição"
-                    />
-                    <div className={styles.linhaEdicao}>
-                      <input
-                        type="date"
-                        value={formObjetivo.data_inicio}
-                        onChange={(e) =>
-                          setFormObjetivo((prev) => ({ ...prev, data_inicio: e.target.value }))
-                        }
+                    {userId && idObjetivo && (
+                      <ProgressoObjetivo
+                        idObjetivo={idObjetivo}
+                        tipoMeta={tipoMeta}
+                        progressoAtualizado={progressoAtualizado}
+                        paginasInseridas={paginasInseridas}
+                        usuarioAtual={usuarioAtual}
                       />
-                      <input
-                        type="date"
-                        value={formObjetivo.data_fim}
-                        onChange={(e) =>
-                          setFormObjetivo((prev) => ({ ...prev, data_fim: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className={styles.linhaEdicao}>
-                      <select
-                        value={formObjetivo.tipo_meta}
-                        onChange={(e) =>
-                          setFormObjetivo((prev) => ({
-                            ...prev,
-                            tipo_meta: e.target.value as "paginas" | "capitulos",
-                          }))
-                        }
-                      >
-                        <option value="paginas">Páginas</option>
-                        <option value="capitulos">Capítulos</option>
-                      </select>
-                      <input
-                        type="number"
-                        value={formObjetivo.total_meta}
-                        onChange={(e) =>
-                          setFormObjetivo((prev) => ({
-                            ...prev,
-                            total_meta: Number(e.target.value),
-                          }))
-                        }
-                        placeholder="Total"
-                      />
-                    </div>
-                    <button
-                      className={styles.salvarEdicaoBtn}
-                      onClick={handleSalvarEdicaoObjetivo}
-                      disabled={salvandoObjetivo}
-                    >
-                      {salvandoObjetivo ? "Salvando..." : "Salvar edição"}
-                    </button>
-                  </div>
+                    )}
+                  </>
+                ) : (
+                  <p>Nenhum objetivo ativo no momento.</p>
                 )}
-
-                {userId && idObjetivo && comunidadeId && (
-                  <RegistrarProgresso
-                    comunidadeId={comunidadeId}
-                    idObjetivo={idObjetivo}
-                    userId={userId}
-                    tipoMeta={tipoMeta}
-                    onProgressoSalvo={handleProgressoSalvo}
-                  />
-                )}
-
-                {userId && idObjetivo && (
-                  <ProgressoObjetivo
-                    idObjetivo={idObjetivo}
-                    tipoMeta={tipoMeta}
-                    progressoAtualizado={progressoAtualizado}
-                    paginasInseridas={paginasInseridas}
-                    usuarioAtual={usuarioAtual}
-                  />
-                )}
-              </>
-            ) : (
-              <p>Nenhum objetivo ativo no momento.</p>
-            )}
-          </div>
-
-          <div className={styles.criarObjetivo}>
-            {isAdmin && !idObjetivo && comunidadeId && (
-              <CriarObjetivo comunidadeId={comunidadeId} onObjetivoCriado={carregarObjetivoAtivo} />
-            )}
-          </div>
-
-          {comunidadeId && (
-            <div className={styles.containerLateral}>
-              <Comentarios comunidadeId={comunidadeId} />
-            </div>
-          )}
-
-          <div>
-            {comunidadeId && <TopLeitores idComunidade={String(comunidadeId)} />}
-          </div>
-
-          <div>
-            {userId && comunidadeId && (
-              <IndicadoresLeitura
-                idUsuario={userId}
-                idComunidade={comunidadeId}
-              />
-            )}
-          </div>
-
-          <div>
-            {userId && comunidadeId && (
-              <div className={styles.leitura_diaria}>
-                <LeituraDiaria idUsuario={userId} idComunidade={comunidadeId} />
               </div>
-            )}
-          </div>
+            </>
+          }
+          nova={
+            <>
+              <div className={styles.criarObjetivo}>
+                {isAdmin && !idObjetivo && comunidadeId && (
+                  <CriarObjetivo
+                    comunidadeId={comunidadeId}
+                    onObjetivoCriado={carregarObjetivoAtivo}
+                  />
+                )}
+              </div>
+            </>
+          }
+          registro={
+            <>
+              {userId && idObjetivo && comunidadeId && (
+                <RegistrarProgresso
+                  comunidadeId={comunidadeId}
+                  idObjetivo={idObjetivo}
+                  userId={userId}
+                  tipoMeta={tipoMeta}
+                  onProgressoSalvo={handleProgressoSalvo}
+                />
+              )}
+            </>
+          }
+          mural={
+            <>
+              <Comentarios gestor={isAdmin} comunidadeId={comunidadeId} />
+            </>
+          }
+          ranking={
+            <>
+              <div>
+                {comunidadeId && (
+                  <TopLeitores idComunidade={String(comunidadeId)} />
+                )}
+              </div>
+            </>
+          }
+          indicadores={
+            <>
+              <div>
+                {userId && comunidadeId && (
+                  <IndicadoresLeitura
+                    idUsuario={userId}
+                    idComunidade={comunidadeId}
+                  />
+                )}
+              </div>
 
-          <div>
-            {comunidadeId && (
-              <GerenciarUsuarios
-                comunidadeId={comunidadeId}
-                isAdmin={isAdmin}
-                nivelAcesso={nivelAcesso}
-              />
-            )}
-          </div>
-
-          <div className={styles.participantesBox}>
-            <h2>Participantes</h2>
-            {participantes.length === 0 ? (
-              <p>Nenhum participante encontrado.</p>
-            ) : (
-              <ul className={styles.participantesLista}>
-                {participantes.map((participante) => (
-                  <li key={participante.id_usuario} className={styles.participanteItem}>
-                    <span className={styles.participanteNome}>{participante.nome_login}</span>
-                    <span className={`${styles.nivelTag} ${styles[`nivel_${participante.nivel_acesso}`]}`}>
-                      {participante.nivel_acesso === "admin"
-                        ? "Admin"
-                        : participante.nivel_acesso === "auxiliar"
-                        ? "Auxiliar"
-                        : "Membro"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className={styles.comunidadeAcoesFinal}>
-            {nivelAcesso === "admin" && (
-              <button className={styles.excluirComunidadeBtn} onClick={handleExcluirComunidade}>
-                Excluir comunidade
+              <div>
+                {userId && comunidadeId && (
+                  <div className={styles.leitura_diaria}>
+                    <LeituraDiaria
+                      idUsuario={userId}
+                      idComunidade={comunidadeId}
+                    />
+                  </div>
+                )}
+              </div>
+            </>
+          }
+          gestao={
+            <>
+              <div>
+                {comunidadeId && (
+                  <GerenciarUsuarios
+                    comunidadeId={comunidadeId}
+                    isAdmin={isAdmin}
+                    nivelAcesso={nivelAcesso}
+                  />
+                )}
+              </div>
+              {nivelAcesso === "admin" && (
+                <button
+                  className={styles.excluirComunidadeBtn}
+                  onClick={handleExcluirComunidade}
+                >
+                  Excluir comunidade
+                </button>
+              )}
+            </>
+          }
+          membros={
+            <>
+              <div className={styles.participantesBox}>
+                <h2>Participantes</h2>
+                {participantes.length === 0 ? (
+                  <p>Nenhum participante encontrado.</p>
+                ) : (
+                  <ul className={styles.participantesLista}>
+                    {participantes.map((participante) => (
+                      <li
+                        key={participante.id_usuario}
+                        className={styles.participanteItem}
+                      >
+                        <span className={styles.participanteNome}>
+                          {participante.nome_login}
+                        </span>
+                        <span
+                          className={`${styles.nivelTag} ${styles[`nivel_${participante.nivel_acesso}`]}`}
+                        >
+                          {participante.nivel_acesso === "admin"
+                            ? "Admin"
+                            : participante.nivel_acesso === "auxiliar"
+                              ? "Auxiliar"
+                              : "Membro"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <button
+                className={styles.sairComunidadeBtn}
+                onClick={handleSairComunidade}
+              >
+                Sair da comunidade
               </button>
-            )}
-            <button className={styles.sairComunidadeBtn} onClick={handleSairComunidade}>
-              Sair da comunidade
-            </button>
-          </div>
-        </>
-      )}
+            </>
+          }
+        />
+      )}{" "}
     </div>
   );
 }

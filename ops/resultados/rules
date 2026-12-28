@@ -1,0 +1,65 @@
+TAP version 13
+# Subtest: Terra · coleta, colaboração, reparo, ataque e barco
+ok 1 - Terra · coleta, colaboração, reparo, ataque e barco
+  ---
+  duration_ms: 35.352179
+  ...
+# Subtest: Reconstrução · materiais compartilhados e vitória
+ok 2 - Reconstrução · materiais compartilhados e vitória
+  ---
+  duration_ms: 4.211849
+  ...
+# Subtest: Ninguém fica para trás · espera, recuperação e chegada
+ok 3 - Ninguém fica para trás · espera, recuperação e chegada
+  ---
+  duration_ms: 4.382095
+  ...
+# Subtest: Confronto · turnos PvP e NPC
+ok 4 - Confronto · turnos PvP e NPC
+  ---
+  duration_ms: 1.172919
+  ...
+# Subtest: Dedução · sigilo, sabotagem, votação e revelação
+ok 5 - Dedução · sigilo, sabotagem, votação e revelação
+  ---
+  duration_ms: 2.820372
+  ...
+# Subtest: Jornada · ultrapassagem e chegada
+ok 6 - Jornada · ultrapassagem e chegada
+  ---
+  duration_ms: 0.557446
+  ...
+# Subtest: Desafios · recusa, contraproposta, liquidação única e prazo
+ok 7 - Desafios · recusa, contraproposta, liquidação única e prazo
+  ---
+  duration_ms: 8.477159
+  ...
+# Subtest: Jornada de um dia aguarda o segundo competidor, exceto no modo solo
+ok 8 - Jornada de um dia aguarda o segundo competidor, exceto no modo solo
+  ---
+  duration_ms: 7.476237
+  ...
+# Subtest: Receitas consomem materiais e cada modo valida o equipamento
+ok 9 - Receitas consomem materiais e cada modo valida o equipamento
+  ---
+  duration_ms: 19.338654
+  ...
+# Subtest: Travessia Ararate–Cedros com passageiro, carga, âncora e salvamento
+ok 10 - Travessia Ararate–Cedros com passageiro, carga, âncora e salvamento
+  ---
+  duration_ms: 15.16972
+  ...
+# Subtest: Pesca com janela de fisgada, cultivo, fogueira e descanso
+ok 11 - Pesca com janela de fisgada, cultivo, fogueira e descanso
+  ---
+  duration_ms: 6.874694
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 232.974883

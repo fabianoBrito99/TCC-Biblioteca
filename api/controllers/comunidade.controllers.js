@@ -51,7 +51,8 @@ function slugify(text) {
 }
 
 async function gerarSlugUnico(nome, fallbackId = null) {
-  const base = slugify(nome);
+  const slugBase = slugify(nome);
+  const base = slugBase === "v2" ? "grupo-v2" : slugBase;
   let slug = fallbackId ? `${base}-${fallbackId}` : base;
   let tentativa = 1;
 
@@ -137,10 +138,18 @@ async function criarComunidade(req, res) {
 
 async function listarComunidades(req, res) {
   try {
-    const comunidades = await query("SELECT * FROM Comunidade");
-    if (!comunidades.length) {
-      return res.status(404).json({ message: "Ainda não existem comunidades" });
+    if(req.query.painel==="1"){
+      const id=toInt(req.user?.id);
+      const grupos=await query(`SELECT c.id_comunidade,c.nome,c.descricao,c.slug,c.tipo,c.capa,c.avatar,
+        CASE WHEN m.status IN ('aceito','pendente') THEN m.status ELSE 'nao_inscrito' END status,
+        JSON_UNQUOTE(JSON_EXTRACT(t.config,'$.modo')) modo
+        FROM comunidade c LEFT JOIN comunidade_usuario m ON c.id_comunidade=m.fk_id_comunidade AND m.fk_id_usuario=?
+        LEFT JOIN temporada t ON t.comunidade=c.id_comunidade AND m.status='aceito' AND ? BETWEEN t.inicio AND t.fim
+        ORDER BY c.nome`,[id,require("../temporadas/regras").hoje()]);
+      return res.set("Cache-Control","no-store").json({id,grupos});
     }
+    const comunidades = await query("SELECT * FROM Comunidade");
+
     return res.json(comunidades);
   } catch (error) {
     console.error("Erro ao listar comunidades:", error);
@@ -582,6 +591,7 @@ async function excluirComunidade(req, res) {
       [comunidadeId]
     );
     await query("DELETE FROM Objetivo WHERE fk_id_comunidade = ?", [comunidadeId]);
+    await query("DELETE l FROM curtida_comentario l JOIN comentarios_comunidade cc ON cc.fk_id_comentario=l.fk_id_comentario WHERE cc.fk_id_comunidade=?",[comunidadeId]);
     await query(
       `DELETE cv FROM Comentarios_vistos cv
        JOIN Comentarios c ON c.id_comentario = cv.fk_id_comentario
@@ -622,8 +632,11 @@ async function listarComentarios(req, res) {
   const usuarioAtual = toInt(req.user?.id) || -1;
 
   try {
+    const membro = await obterMembroComunidade(comunidadeId,usuarioAtual);
+    if(membro?.status !== "aceito")return res.status(403).json({error:"Apenas membros."});
     const resultados = await query(
       `SELECT c.*,
+              (SELECT count(*) FROM curtida_comentario l WHERE l.fk_id_comentario=c.id_comentario) curtidas,
               u.nome_login AS nome_usuario,
               u.foto_usuario AS foto_usuario,
               cu.fk_id_usuario,
@@ -634,9 +647,10 @@ async function listarComentarios(req, res) {
        JOIN Comentarios_Comunidade AS cc ON cc.fk_id_comentario = c.id_comentario
        JOIN Comentarios_usuario AS cu ON cu.fk_id_comentario = c.id_comentario
        JOIN Usuario AS u ON cu.fk_id_usuario = u.id_usuario
-       WHERE cc.fk_id_comunidade = ?
+       WHERE cc.fk_id_comunidade = ? AND c.moderado=0
+       AND NOT EXISTS(SELECT 1 FROM vinculo_social v WHERE v.tipo='bloqueio' AND ((v.origem=? AND v.destino=cu.fk_id_usuario) OR (v.destino=? AND v.origem=cu.fk_id_usuario)))
        ORDER BY c.data_comentario ASC, c.id_comentario ASC`,
-      [usuarioAtual, comunidadeId]
+      [usuarioAtual, comunidadeId,usuarioAtual,usuarioAtual]
     );
 
     const comentarioIds = resultados.map((r) => r.id_comentario);
@@ -1017,7 +1031,7 @@ async function editarObjetivo(req, res) {
       return res.status(403).json({ error: "Sem permissão para editar objetivo." });
     }
 
-    if (objetivo.status_desafio === "finalizado") {
+    if (objetivo.status_desafio !== "ativo") {
       return res.status(400).json({ error: "Não é possível editar um objetivo finalizado." });
     }
 
@@ -1067,7 +1081,7 @@ async function finalizarObjetivo(req, res) {
       return res.status(403).json({ error: "Sem permissão para finalizar objetivo." });
     }
 
-    if (objetivo.status_desafio === "finalizado") {
+    if (objetivo.status_desafio !== "ativo") {
       return res.status(200).json({ message: "Objetivo já estava finalizado." });
     }
 
@@ -1212,7 +1226,7 @@ async function listarProgressoObjetivo(req, res) {
               o.total_paginas,
               o.tipo_meta,
               o.titulo
-       FROM ProgressoObjetivo p
+       FROM (SELECT fk_id_usuario,paginas_lidas,fk_id_objetivo FROM ProgressoObjetivo UNION ALL SELECT r.usuario,c.quantidade,c.objetivo FROM contribuicao_leitura c JOIN registro_temporada r ON r.id=c.registro) p
        JOIN Usuario u ON p.fk_id_usuario = u.id_usuario
        JOIN Objetivo o ON p.fk_id_objetivo = o.id_objetivo
        WHERE p.fk_id_objetivo = ?
@@ -1237,7 +1251,7 @@ async function listarTopLeitores(req, res) {
        FROM ProgressoObjetivo AS p
        JOIN Usuario AS u ON p.fk_id_usuario = u.id_usuario
        JOIN Objetivo AS o ON o.id_objetivo = p.fk_id_objetivo
-       WHERE o.fk_id_comunidade = ?
+       WHERE o.fk_id_comunidade = ? AND (o.status_desafio <> 'temporada' OR o.unidade='páginas')
        GROUP BY u.id_usuario
        ORDER BY paginas_lidas DESC
        LIMIT 10`,
@@ -1267,7 +1281,7 @@ async function leituraDiariaUsuario(req, res) {
        FROM ProgressoObjetivo AS po
        JOIN Objetivo AS o ON po.fk_id_objetivo = o.id_objetivo
        WHERE po.fk_id_usuario = ?
-         AND o.fk_id_comunidade = ?
+         AND o.fk_id_comunidade = ? AND (o.status_desafio <> 'temporada' OR o.unidade='páginas')
          AND po.data_progresso >= DATE_SUB(CURDATE(), INTERVAL 60 DAY)
        GROUP BY dia
        ORDER BY dia ASC`,
@@ -1301,7 +1315,7 @@ async function indicadoresLeituraUsuario(req, res) {
          (SELECT DATE(po.data_progresso)
           FROM ProgressoObjetivo po
           JOIN Objetivo o ON po.fk_id_objetivo = o.id_objetivo
-          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ?
+          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ? AND (o.status_desafio <> 'temporada' OR o.unidade='páginas')
           GROUP BY po.data_progresso
           ORDER BY SUM(po.paginas_lidas) DESC
           LIMIT 1) AS melhor_dia,
@@ -1309,19 +1323,19 @@ async function indicadoresLeituraUsuario(req, res) {
          (SELECT SUM(po.paginas_lidas)
           FROM ProgressoObjetivo po
           JOIN Objetivo o ON po.fk_id_objetivo = o.id_objetivo
-          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ?
+          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ? AND (o.status_desafio <> 'temporada' OR o.unidade='páginas')
             AND DATE(po.data_progresso) = CURDATE()) AS total_hoje,
 
          (SELECT SUM(po.paginas_lidas)
           FROM ProgressoObjetivo po
           JOIN Objetivo o ON po.fk_id_objetivo = o.id_objetivo
-          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ?
+          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ? AND (o.status_desafio <> 'temporada' OR o.unidade='páginas')
             AND DATE(po.data_progresso) = CURDATE() - INTERVAL 1 DAY) AS total_ontem,
 
          (SELECT ROUND(SUM(po.paginas_lidas) / COUNT(DISTINCT po.data_progresso), 1)
           FROM ProgressoObjetivo po
           JOIN Objetivo o ON po.fk_id_objetivo = o.id_objetivo
-          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ?
+          WHERE po.fk_id_usuario = ? AND o.fk_id_comunidade = ? AND (o.status_desafio <> 'temporada' OR o.unidade='páginas')
             AND po.data_progresso >= CURDATE() - INTERVAL 60 DAY) AS media_diaria`,
       params
     );
@@ -1340,6 +1354,7 @@ async function indicadoresLeituraUsuario(req, res) {
 }
 
 module.exports = {
+  normalizarNivel,
   criarComunidade,
   listarComunidades,
   obterComunidade,

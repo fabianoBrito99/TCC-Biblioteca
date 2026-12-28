@@ -14,6 +14,10 @@ interface Comunidade {
   nome: string;
   descricao: string;
   tipo: string;
+  capa?: string;
+  avatar?: string;
+  modo?: string;
+  status: StatusUsuario[number];
 }
 
 interface StatusUsuario {
@@ -23,53 +27,36 @@ interface StatusUsuario {
 export default function ComunidadeListPage() {
   const [comunidades, setComunidades] = useState<Comunidade[]>([]);
   const [statusUsuario, setStatusUsuario] = useState<StatusUsuario>({});
+  const [criando, criar] = useState(false);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [objetivo, ] = useState("");
+  const [objetivo] = useState("");
   const [tipo, setTipo] = useState("publica");
   const [userId, setUserId] = useState<number | null>(null);
   const router = useRouter();
 
-  // Obtém o ID do usuário logado do localStorage
-  useEffect(() => {
-    const storedUserId = localStorage.getItem("userId");
-    if (storedUserId) {
-      setUserId(parseInt(storedUserId));
-    }
-  }, []);
-
-  // Função para carregar comunidades e status do usuário
+  const [erro, setErro] = useState("");
   const fetchComunidades = useCallback(async () => {
     try {
-      const response = await fetch(`${API_PROXY}/comunidade`);
-      const data = await response.json();
-
-      if (Array.isArray(data)) {
-        setComunidades(data);
-
-        if (userId) {
-          const statuses: StatusUsuario = {};
-          for (const comunidade of data) {
-            const statusResponse = await fetch(
-              `${API_PROXY}/comunidade/${comunidade.id_comunidade}/usuario/${userId}/status`
-            );
-            const statusData = await statusResponse.json();
-            statuses[comunidade.id_comunidade] = statusData.status;
-          }
-          setStatusUsuario(statuses);
-        }
-      }
-    } catch (error) {
-      console.error("Erro ao buscar comunidades:", error);
+      const response = await fetch(API_PROXY + "/comunidade?painel=1", {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      const { id, grupos }: { id: number; grupos: Comunidade[] } =
+        await response.json();
+      setUserId(id);
+      setComunidades(grupos);
+      setStatusUsuario(
+        Object.fromEntries(grupos.map((g) => [g.id_comunidade, g.status])),
+      );
+      setErro("");
+    } catch {
+      setErro("Não foi possível carregar as comunidades.");
     }
-  }, [userId]); // Dependência de userId
-
+  }, []);
   useEffect(() => {
-    if (userId) {
-      fetchComunidades();
-    }
-  }, [userId, fetchComunidades]);
-
+    void fetchComunidades();
+  }, [fetchComunidades]);
 
   // Função para criar uma nova comunidade
   const handleSubmit = async (e: React.FormEvent) => {
@@ -120,9 +107,11 @@ export default function ComunidadeListPage() {
     const status = statusUsuario[comunidadeId] || "nao_inscrito";
 
     if (status === "aceito") {
-      const comunidade = comunidades.find((c) => c.id_comunidade === comunidadeId);
-      if (comunidade?.slug) {
-        router.push(`/comunidade/${comunidade.slug}`);
+      const comunidade = comunidades.find(
+        (c) => c.id_comunidade === comunidadeId,
+      );
+      if (comunidade) {
+        router.push(`/comunidade/${comunidade.slug || comunidadeId}`);
       }
       return;
     }
@@ -132,18 +121,28 @@ export default function ComunidadeListPage() {
       return;
     }
 
-    await fetch(`${API_PROXY}/comunidade/${comunidadeId}/entrar`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    const resposta = await fetch(
+      `${API_PROXY}/comunidade/${comunidadeId}/entrar`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ tipo }),
       },
-      body: JSON.stringify({ tipo }),
-    });
+    );
 
+    if (!resposta.ok) {
+      alert("Não foi possível ingressar.");
+      await fetchComunidades();
+      return;
+    }
     if (tipo === "publica") {
-      const comunidade = comunidades.find((c) => c.id_comunidade === comunidadeId);
-      if (comunidade?.slug) {
-        router.push(`/comunidade/${comunidade.slug}`);
+      const comunidade = comunidades.find(
+        (c) => c.id_comunidade === comunidadeId,
+      );
+      if (comunidade) {
+        router.push(`/comunidade/${comunidade.slug || comunidadeId}`);
       }
       setStatusUsuario((prev) => ({
         ...prev,
@@ -175,50 +174,85 @@ export default function ComunidadeListPage() {
   };
 
   const minhasComunidades = comunidades.filter(
-    (c) => statusUsuario[c.id_comunidade] === "aceito"
+    (c) => statusUsuario[c.id_comunidade] === "aceito",
   );
   const outrasComunidades = comunidades.filter(
-    (c) => statusUsuario[c.id_comunidade] !== "aceito"
+    (c) => statusUsuario[c.id_comunidade] !== "aceito",
   );
 
   return (
     <div className={styles.container}>
+      {erro && (
+        <p role="alert">
+          {erro} <button onClick={fetchComunidades}>Tentar novamente</button>
+        </p>
+      )}
       <div className={styles.criarComunidade}>
-        <h1 className={styles.titleCriar}>Criar Comunidade</h1>
-        <form onSubmit={handleSubmit} className={styles.form}>
-          <Input
-            label="Nome da Comunidade"
-            type="text"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-          />
-          <Input
-            label="Descrição"
-            type="text"
-            value={descricao}
-            onChange={(e) => setDescricao(e.target.value)}
-          />
-          <label>
-            Tipo
-            <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
-              <option value="publica">Pública</option>
-              <option value="privada">Privada</option>
-            </select>
-          </label>
-          <Button type="submit">Criar Comunidade</Button>
-        </form>
+        <Button onClick={() => criar(!criando)}>
+          {criando ? "Cancelar" : "+ Nova comunidade"}
+        </Button>
+        {criando && (
+          <form onSubmit={handleSubmit} className={styles.form}>
+            <Input
+              name="nome"
+              label="Nome da Comunidade"
+              type="text"
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+            />
+            <Input
+              name="descricao"
+              label="Descrição"
+              type="text"
+              value={descricao}
+              onChange={(e) => setDescricao(e.target.value)}
+            />
+            <label>
+              Tipo
+              <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                <option value="publica">Pública</option>
+                <option value="privada">Privada</option>
+              </select>
+            </label>
+            <Button disabled={!userId} type="submit">
+              Criar Comunidade
+            </Button>
+          </form>
+        )}
       </div>
       <div>
         <h1 className={styles.titleCom}>Minhas Comunidades</h1>
       </div>
       <div className={styles.listaComunidade}>
-        {minhasComunidades.length === 0 && <p>Você ainda não participa de nenhuma comunidade.</p>}
+        {minhasComunidades.length === 0 && (
+          <p>Você ainda não participa de nenhuma comunidade.</p>
+        )}
         {minhasComunidades.map((comunidade) => {
           return (
-            <div key={comunidade.id_comunidade} className={styles.comunidadeCard}>
+            <div
+              key={comunidade.id_comunidade}
+              className={styles.comunidadeCard}
+            >
+              {comunidade.capa && (
+                <div
+                  className={styles.capa}
+                  style={{
+                    backgroundImage:
+                      'url("' + encodeURI(comunidade.capa) + '")',
+                  }}
+                />
+              )}
+              <small>
+                {comunidade.tipo === "privada" ? "Privada" : "Pública"}{" "}
+                {comunidade.modo && " · " + comunidade.modo}
+              </small>
               <h2>{comunidade.nome}</h2>
               <p>{comunidade.descricao}</p>
-              <button onClick={() => handleEntrar(comunidade.id_comunidade, comunidade.tipo)}>
+              <button
+                onClick={() =>
+                  handleEntrar(comunidade.id_comunidade, comunidade.tipo)
+                }
+              >
                 Acessar
               </button>
               <button
@@ -238,10 +272,27 @@ export default function ComunidadeListPage() {
 
       <div className={styles.listaComunidade}>
         {outrasComunidades.map((comunidade) => {
-          const status = statusUsuario[comunidade.id_comunidade] || "nao_inscrito";
+          const status =
+            statusUsuario[comunidade.id_comunidade] || "nao_inscrito";
 
           return (
-            <div key={comunidade.id_comunidade} className={styles.comunidadeCard}>
+            <div
+              key={comunidade.id_comunidade}
+              className={styles.comunidadeCard}
+            >
+              {comunidade.capa && (
+                <div
+                  className={styles.capa}
+                  style={{
+                    backgroundImage:
+                      'url("' + encodeURI(comunidade.capa) + '")',
+                  }}
+                />
+              )}
+              <small>
+                {comunidade.tipo === "privada" ? "Privada" : "Pública"}{" "}
+                {comunidade.modo && " · " + comunidade.modo}
+              </small>
               <h2>{comunidade.nome}</h2>
               <p>{comunidade.descricao}</p>
               <button
@@ -254,8 +305,8 @@ export default function ComunidadeListPage() {
                     ? "Entrar"
                     : "Solicitar Entrada"
                   : status === "pendente"
-                  ? "Solicitado"
-                  : "Acessar"}
+                    ? "Solicitado"
+                    : "Acessar"}
               </button>
             </div>
           );
