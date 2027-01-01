@@ -1,8 +1,47 @@
+import { penedos } from "../../lib/fisica";
 import * as T from "three";
-import { terreno, regiao } from "../../lib/relevo";
+import { terreno, superficie, divisoes } from "../../lib/relevo";
 import type { Mundo } from "./mundo";
-export const solo = (x: number, z: number) => terreno(x, z, regiao(x, z)).y;
-export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
+export const solo = (x: number, z: number) => superficie(x, z);
+// Deformação contínua no espaço local mantém as costuras e os polos unidos.
+export function penha(pequena = false) {
+  const g = new T.SphereGeometry(1, pequena ? 10 : 16, pequena ? 7 : 12);
+  const v = g.attributes.position,
+    tons = [];
+  for (let i = 0; i < v.count; i++) {
+    const x = v.getX(i),
+      y = v.getY(i),
+      z = v.getZ(i);
+    const veio = Math.sin(8 * y + 3 * x + Math.sin(5 * z));
+    const escala =
+      0.94 +
+      0.087 * Math.sin(4 * x + 2 * z) * Math.cos(5 * y) +
+      0.064 * Math.cos(5 * z - 3 * x) +
+      0.037 * veio;
+    v.setXYZ(
+      i,
+      x * escala + 0.09 * y,
+      Math.min(0.82, y * escala) + 0.055 * z,
+      z * escala,
+    );
+    const musgo = T.MathUtils.smoothstep(y + 0.28 * veio, 0.29, 1);
+    const luz = 0.79 + 0.12 * veio + 0.09 * y;
+    tons.push(
+      luz * (1 - musgo * 0.36),
+      luz * (0.94 + musgo * 0.07),
+      luz * (0.89 - musgo * 0.51),
+    );
+  }
+  g.setAttribute("color", new T.Float32BufferAttribute(tons, 3));
+  g.computeVertexNormals();
+  return g;
+}
+export function paisagem(
+  scene: T.Scene,
+  w: Mundo,
+  leve = false,
+  economico = false,
+) {
   const texturas = [
     "0",
     "1",
@@ -41,6 +80,7 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
     vertexColors: true,
     roughness: 0.93,
   });
+  terra.userData.solo = [areia, grama, pedra];
   terra.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       areia: { value: areia },
@@ -51,7 +91,7 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
       "uniform sampler2D areia,grama,pedra;\n" +
       s.fragmentShader.replace(
         "#include <color_fragment>",
-        `vec2 p=vUv*18.; vec3 t=texture2D(areia,p).rgb*1.35*vColor.r+texture2D(grama,p).rgb*vec3(.64,1.23,.46)*vColor.g+texture2D(pedra,p*.7).rgb*vColor.b;diffuseColor.rgb*=t;`,
+        `vec2 p=vUv*18.; vec3 t=texture2D(areia,p).rgb*1.35*vColor.r+texture2D(grama,p).rgb*vec3(.76,1.08,.53)*vColor.g*(.76+.58*texture2D(grama,p.yx*2.47).g)+texture2D(pedra,p*.7).rgb*vColor.b;diffuseColor.rgb*=t;`,
       );
   };
   terra.defines = { USE_UV: "" };
@@ -66,7 +106,7 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
   );
   const placa = new T.PlaneGeometry(1, 1);
   placa.translate(0, 0.5, 0);
-  const fronde = new T.PlaneGeometry(0.63, 1, 1, 9);
+  const fronde = new T.PlaneGeometry(0.63, 1, 1, leve ? 5 : 9);
   fronde.translate(0, 0.5, 0);
   const v = fronde.attributes.position;
   for (let i = 0; i < v.count; i++) {
@@ -82,7 +122,13 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
     roughnessMap: texturas[10],
     color: 0xffeed9,
   });
-  const tronco = new T.CylinderGeometry(0.63, 1, 1, 14, 8);
+  const tronco = new T.CylinderGeometry(
+    0.63,
+    1,
+    1,
+    leve ? 8 : 14,
+    leve ? 4 : 8,
+  );
   tronco.translate(0, 0.5, 0);
   const tv = tronco.attributes.position;
   for (let j = 0; j < tv.count; j++)
@@ -114,16 +160,78 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
     obj.updateMatrix();
     return obj.matrix.clone();
   }
-  function arvore(g: T.Group, i: number) {
+  const lenho = new T.MeshStandardMaterial({
+    color: 0xe5ad69,
+    side: T.DoubleSide,
+  });
+  const secoes = new Map<number, T.BufferGeometry>();
+  function secao(n: number, s: number) {
+    const chave = (n + 1) * s;
+    const pronta = secoes.get(chave);
+    if (pronta) return pronta;
+    const geo = new T.CylinderGeometry(
+      s > 0 ? 0.227 : 0.23,
+      s > 0 ? 0.23 : 0.353,
+      s > 0 ? 0.28 : 0.93,
+      32,
+      1,
+    );
+    const v = geo.attributes.position;
+    const limite = n === 0 ? 0.3 : n === 1 ? 0.138 : n === 2 ? 0.036 : -0.096;
+    for (let j = 0; j < v.count; j++) {
+      const x = v.getX(j),
+        z = v.getZ(j);
+      const interno = v.getY(j) * s < 0;
+      if (interno && !x && !z) {
+        v.setZ(j, Math.min(0.2, limite));
+        v.setY(j, 0);
+        continue;
+      }
+      const y = interno
+        ? Math.max(0, z - limite) * 0.46 +
+          (n === 3 ? 0.012 * (1 + Math.sin(x * 112 + z * 39)) : 0)
+        : s > 0
+          ? 0.28
+          : 0.93;
+      v.setY(j, s * y);
+    }
+    geo.computeVertexNormals();
+    secoes.set(chave, geo);
+    return geo;
+  }
+  function arvore(base: T.Group, i: number) {
+    const g = new T.Group();
+    g.name = "copa";
+    g.position.y = 0.68;
+    base.add(g);
     const palm = i % 3 === 1,
       h = 4.3 + 1.6 * Math.sin(i * 44) + Number(palm) * 2;
-    const paus = [matriz(0, -0.25, 0, 0.3, h + 0.25, 0.3, i)],
+    const raizes: T.Matrix4[] = [];
+    const intacto = new T.Mesh(secao(0, -1), casca);
+    intacto.position.y = 0.68;
+    intacto.castShadow = true;
+    const uniao = new T.Mesh(secao(0, 1), casca);
+    base.add(intacto);
+    g.add(uniao);
+    const baixo = new T.Mesh(secao(0, -1), [casca, lenho, casca]);
+    const alto = new T.Mesh(secao(0, 1), [casca, casca, lenho]);
+    baixo.position.y = 0.68;
+    baixo.castShadow = alto.castShadow = true;
+    base.add(baixo);
+    g.add(alto);
+    base.userData.cortar = (n: number) => {
+      intacto.visible = uniao.visible = !n;
+      baixo.visible = alto.visible = n > 0;
+      baixo.geometry = secao(n, -1);
+      alto.geometry = secao(n, 1);
+    };
+    const paus = [matriz(0, 0.27, 0, 0.227, h - 0.27, 0.227, i)],
       ramos = [];
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < (economico ? 8 : leve ? 10 : 12); j++) {
       const a = i + j * 2.4,
         l = Math.sin(a),
         d = Math.cos(a);
-      if (j < 5) paus.push(matriz(0, 0.57, 0, 0.14, 1.48, 0.14, a, 2.46));
+      if (j < 5) raizes.push(matriz(0, 0.41, 0, 0.14, 1.48, 0.14, a, 2.46));
       if (palm)
         ramos.push(matriz(0, h, 0, 2.35, 2.8, 3.3, a, (j % 4) * 0.25 - 0.32));
       else {
@@ -143,18 +251,41 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
         );
       }
     }
+    lote(base, 4, raizes);
     lote(g, 4, paus);
     lote(g, palm ? 1 : 0, ramos);
   }
   const setores = w.ilhas.map(([, x, z, r], id) => {
-    const malha = new T.PlaneGeometry(r * 2 + 12, r * 2 + 12, 92, 92);
+    const malha = new T.PlaneGeometry(
+      r * 2 + 12,
+      r * 2 + 12,
+      divisoes,
+      divisoes,
+    );
     malha.rotateX(-Math.PI / 2);
     const v = malha.attributes.position,
       cores = [];
     for (let j = 0; j < v.count; j++) {
       const { y, d, caminho } = terreno(x + v.getX(j), z + v.getZ(j), id);
       v.setY(j, y);
-      const rock = T.MathUtils.smoothstep(y, 1.1, 3.5),
+      const u = x + v.getX(j),
+        a = z + v.getZ(j);
+      const variacao =
+        0.61 * Math.sin(1.49 * u + 0.72 * a) +
+        0.52 * Math.cos(0.83 * a - 1.11 * u);
+      const declive =
+        Math.hypot(
+          terreno(u + 0.5, a, id).y - y,
+          terreno(u, a + 0.5, id).y - y,
+        ) * 2;
+      const rock =
+          id === 6
+            ? T.MathUtils.smoothstep(y + 0.45 * variacao, 3.6, 5.5)
+            : T.MathUtils.smoothstep(
+                y * 0.42 + declive * 2.3 + 0.55 * variacao,
+                1.27,
+                4.38,
+              ) * T.MathUtils.smoothstep(d, 0.5, 2.8),
         grass =
           id === 6
             ? 0
@@ -169,6 +300,48 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
     m.position.set(x, 0, z);
     m.receiveShadow = true;
     scene.add(m);
+    if ([3, 6, 7].includes(id)) {
+      const pedraBruta = penha(leve);
+      const pedras = new T.InstancedMesh(
+        pedraBruta,
+        new T.MeshStandardMaterial({
+          color: id === 6 ? 0xffcc97 : 0xf2ede6,
+          vertexColors: true,
+          map: pedra,
+          normalMap: leve ? null : texturas[11],
+          normalScale: new T.Vector2(0.65, 0.65),
+          roughnessMap: leve ? null : texturas[12],
+          roughness: 0.96,
+        }),
+        120,
+      );
+      const obj = new T.Object3D();
+      let n = 0;
+      for (const p of penedos[id]) {
+        const { h, j } = p;
+        obj.position.set(
+          p.x - x,
+          solo(p.x, p.z) - (0.33 + 0.13 * Math.cos(j)) * h,
+          p.z - z,
+        );
+        obj.scale.set(
+          h * (0.94 + 0.1 * Math.sin(j)),
+          h * (1 + 0.19 * Math.cos(3 * j)),
+          h * 0.86,
+        );
+        obj.rotation.set(
+          0.22 * Math.cos(j),
+          j * 1.3,
+          0.27 * Math.sin(j * 0.74),
+        );
+        obj.updateMatrix();
+        pedras.setMatrixAt(n++, obj.matrix);
+      }
+      pedras.count = n;
+      pedras.castShadow = true;
+      pedras.receiveShadow = true;
+      m.add(pedras);
+    }
     const grupo = new T.Group();
     scene.add(grupo);
     function gerar(n: number) {
@@ -180,25 +353,27 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
         const u = x + (rnd() * 2 - 1) * r,
           v = z + (rnd() * 2 - 1) * r,
           t = terreno(u, v, id);
-        if (t.d < 1.2 || t.y > 5 || t.caminho < 1.42 || (id === 6 && j % 8))
+        if (t.d < 1.2 || t.y > 9 || t.caminho < 1.42 || (id === 6 && j % 8))
           continue;
-        const s = 0.35 + rnd() ** 3 * 1.18,
+        const s = 0.25 + rnd() ** 2 * 0.91,
           flor = j % 8 === 0;
         for (let k = 0; k < 2; k++)
           (flor ? a : b).push(
-            matriz(u, t.y - 0.09, v, s * 1.35, s, 1, j + 1.57 * k),
+            matriz(u, solo(u, v) - 0.065, v, s * 1.35, s, 1, j + 1.57 * k),
           );
       }
       const d: T.Matrix4[] = [];
       if (id !== 6)
-        for (let j = 0; j < 270; j++) {
+        for (let j = 0; j < (leve ? 115 : 270); j++) {
           const u = x + (rnd() * 2 - 1) * r,
             v = z + (rnd() * 2 - 1) * r,
             t = terreno(u, v, id);
           if (t.d > 1.7 && t.caminho > 3.6 && t.y > 1.1 && t.y < 6) {
             const h = 1.1 + 1.85 * rnd();
             for (let a = 0; a < 2; a++)
-              d.push(matriz(u, t.y - 0.45, v, h * 1.3, h, 1, j + a * 1.57));
+              d.push(
+                matriz(u, solo(u, v) - 0.45, v, h * 1.3, h, 1, j + a * 1.57),
+              );
           }
         }
       lote(grupo, 0, d);
@@ -224,7 +399,12 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
  #include <colorspace_fragment>
  }`,
   });
-  const aguaGeo = new T.PlaneGeometry(420, 420, 155, 155);
+  const aguaGeo = new T.PlaneGeometry(
+    420,
+    420,
+    economico ? 62 : leve ? 86 : 155,
+    economico ? 62 : leve ? 86 : 155,
+  );
   aguaGeo.rotateX(-Math.PI / 2);
   aguaGeo.translate(75, 0, 78);
   const pos = aguaGeo.attributes.position;
@@ -263,7 +443,7 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
         if (s.grupo.userData.q !== q || dist > 65) limpar(s.grupo);
         s.grupo.userData.q = q;
         if (dist < 55 && !s.grupo.children.length)
-          s.gerar([850, 1700, 2900][q]);
+          s.gerar([economico ? 330 : leve ? 660 : 1060, 2200, 3650][q]);
       }
     },
     fechar() {
@@ -274,6 +454,8 @@ export function paisagem(scene: T.Scene, w: Mundo, leve = false) {
         casca,
         agua,
         nuvens.material,
+        lenho,
+        ...secoes.values(),
         ...geos,
       ].forEach((t) => t.dispose());
     },

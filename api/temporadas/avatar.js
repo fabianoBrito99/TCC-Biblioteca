@@ -15,7 +15,15 @@ const cores = [
 const opcoes = {
   modelo: ["Masculino", "Feminino"],
   corpo: ["Regular", "Forte", "Esguio"],
-  rosto: ["Oval", "Redondo", "Quadrado"],
+  rosto: [
+    "Oval",
+    "Redondo",
+    "Quadrado",
+    "Estreito",
+    "Coração",
+    "Diamante",
+    "Retangular",
+  ],
   pele: ["Mel", "Marfim", "Âmbar", "Canela", "Ébano"],
   olhos: ["Amendoados", "Redondos", "Estreitos"],
   iris: ["Castanho", "Azul", "Verde", "Preto"],

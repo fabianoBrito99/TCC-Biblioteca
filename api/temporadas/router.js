@@ -1,3 +1,4 @@
+const J = require("./jornada");
 const router = require("express").Router();
 const catalogo = require("./catalogo");
 const pool = require("../config/mysql.config").promise();
@@ -31,7 +32,8 @@ function executar(fn) {
       const query = async (sql, ...params) =>
         (await db.execute(sql, params))[0];
       const id = req.params.id && inteiro(Number(req.params.id), 2147483647);
-      let gestor = false;
+      let gestor = false,
+        ilimitado = false;
       if (id) {
         // Serialize writes per community, including overlapping seasons and daily caps.
         if (req.method !== "GET")
@@ -40,11 +42,12 @@ function executar(fn) {
             id,
           );
         const [m] = await query(
-          "SELECT nivel_acesso FROM comunidade_usuario WHERE fk_id_comunidade=? AND fk_id_usuario=? AND status='aceito'",
+          "SELECT nivel_acesso,u.tipo_usuario FROM comunidade_usuario JOIN usuario u ON u.id_usuario=fk_id_usuario WHERE fk_id_comunidade=? AND fk_id_usuario=? AND comunidade_usuario.status='aceito'",
           id,
           usuario,
         );
         exigir(m, "Apenas membros aprovados.", 403);
+        ilimitado = require("./acesso")(m);
         gestor = ["admin", "auxiliar"].includes(
           normalizarNivel(m.nivel_acesso),
         );
@@ -54,6 +57,7 @@ function executar(fn) {
         id,
         usuario,
         gestor,
+        ilimitado,
         file: req.file,
         b: req.body || {},
         agora: hoje(),
@@ -100,7 +104,7 @@ async function saldo(query, t, usuario, agora) {
 }
 router.get(
   "/:id",
-  executar(async ({ query, id, usuario, gestor, agora }) => {
+  executar(async ({ query, id, usuario, gestor, ilimitado, agora }) => {
     const t = await temporada(query, id, agora);
     const [perfil] = await query(
       "SELECT capa,avatar,nome,descricao,tipo FROM comunidade WHERE id_comunidade=?",
@@ -132,6 +136,31 @@ router.get(
       id,
       agora,
     );
+    // No primeiro acesso ao histórico, apure o último dia completo, mesmo sem jogadores online.
+    for (const partida of partidas) {
+      if (partida.resultado || partida.modo !== "Terra da Promessa") continue;
+      const [row] = await query(
+        "SELECT partida,config FROM temporada WHERE id=? AND fim<? AND partida IS NOT NULL FOR UPDATE",
+        partida.id,
+        agora,
+      );
+      if (!row) continue;
+      const w =
+        typeof row.partida === "string" ? JSON.parse(row.partida) : row.partida;
+      if (!w?.regras || w.treino) continue;
+      if (!w.fim) {
+        const config =
+          typeof row.config === "string" ? JSON.parse(row.config) : row.config;
+        require("./mundo").classificar(w, { config }, true);
+        w.fim ||= "Encerrada sem vencedor";
+        await query(
+          "UPDATE temporada SET partida=JSON_SET(partida,'$.fim',?) WHERE id=?",
+          w.fim,
+          partida.id,
+        );
+      }
+      partida.resultado = w.fim;
+    }
     const plano = await require("./planos")(query, id, gestor);
     const atividades = await query(
       `SELECT u.nome_login nome,m.titulo,m.coletiva,m.unidade,CAST(r.dia AS CHAR) dia
@@ -153,6 +182,7 @@ router.get(
       personagens: catalogo.iniciais,
       cartas: catalogo.cartas,
       gestor,
+      ilimitado,
       agora,
       modos,
       t,
@@ -167,7 +197,8 @@ router.get(
     const w =
       typeof row.partida === "string" ? JSON.parse(row.partida) : row.partida;
     const eu = w?.jogadores[usuario];
-    if (eu) {
+    if (w?.jornada) estado.cerimonia = w.cerimonia;
+    if (eu && !w.jornada) {
       const { jogadores, desafios } = require("./mundo").visao(w, eu);
       estado.jogo = {
         jogadores,
@@ -224,13 +255,35 @@ router.post(
       "Já existe uma temporada ativa ou agendada.",
       409,
     );
-    await query(
+    if (config.modo === require("./regras").modos[2]) {
+      config.jornada = J.configurar(
+        b,
+        1 + (Date.parse(b.fim) - Date.parse(b.inicio)) / 86400000,
+        require("crypto").randomInt(1, 100000),
+      );
+      config.desafios = false;
+      config.infiltrados = false;
+    }
+    const temporadaNova = await query(
       "INSERT INTO temporada(comunidade,inicio,fim,config) VALUES(?,?,?,?)",
       id,
       b.inicio,
       b.fim,
       JSON.stringify(config),
     );
+    if (config.jornada) {
+      const c = config.jornada;
+      await query(
+        "INSERT INTO objetivo(fk_id_comunidade,status_desafio,temporada,titulo,unidade,total_paginas,coletiva,periodo,data_inicio,data_fim) VALUES(?,'temporada',?,?,?,?,0,'personalizado',?,?)",
+        id,
+        temporadaNova.insertId,
+        c.nome,
+        c.unidade,
+        Math.max(c.total, c.ciclos * c.meta),
+        b.inicio,
+        b.fim,
+      );
+    }
     return { ok: true };
   }),
 );
@@ -356,6 +409,18 @@ router.post(
         m.unidade === "páginas" ? "paginas" : "capitulos",
       );
     return p;
+  }),
+);
+router.post(
+  "/:id/cerimonia",
+  executar(async ({ query, id, b }) => {
+    const [row] = await query(
+      "SELECT JSON_EXTRACT(partida,'$.cerimonia') resumo FROM temporada WHERE comunidade=? AND id=?",
+      id,
+      inteiro(b.temporada),
+    );
+    exigir(row?.resumo, "A jornada ainda não terminou.");
+    return typeof row.resumo === "string" ? JSON.parse(row.resumo) : row.resumo;
   }),
 );
 router.post("/:id/social", executar(require("./social")));

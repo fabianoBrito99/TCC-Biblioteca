@@ -1,10 +1,38 @@
 "use client";
+import {
+  GiBackpack,
+  GiOpenPalm,
+  GiWoodAxe,
+  GiWoodPile,
+  GiFishingHook,
+  GiAxeSwing,
+  GiJumpAcross,
+  GiHammerNails,
+  GiSprint,
+  GiFishingPole,
+} from "react-icons/gi";
+import {
+  FiMinimize,
+  FiMaximize,
+  FiCamera,
+  FiX,
+  FiHeart,
+  FiZap,
+  FiAnchor,
+} from "react-icons/fi";
+import Provisoes from "./Provisoes";
+import Barra from "./Barra";
+import { coberto } from "../../lib/oficina";
+import { regiao, terreno } from "../../lib/relevo";
+import { local as posicao } from "./toque";
+import { Vilarejo } from "./Vilarejo";
+import { indiceLocal, peso } from "../../lib/estrategia";
 import Mapa from "./Mapa";
 import { Laboratorio, Expedicao } from "./Expedicao";
 import ProgressoObjetivo from "@/componentes/comunidadeObjetivo/ProgressoObjetivo";
 import { io, Socket } from "socket.io-client";
 import { useEffect, useState, useRef, useMemo } from "react";
-import type { Mundo, Comando, cena } from "./mundo";
+import type { Mundo, Comando, cena, Ponto } from "./mundo";
 import styles from "./painel.module.css";
 type Catalogo = {
   herois: Record<string, string>;
@@ -35,6 +63,25 @@ export default function Sala({
   const [alvo, selecionar] = useState(""),
     [obra, planta] = useState("Casa");
   const [rumo, girar] = useState(0);
+  const [fixo, fixar] = useState<Ponto>();
+  const [canteiro, selecionarObra] = useState(-1),
+    [balcao, selecionarLoja] = useState(-1);
+  const [leve, modoLeve] = useState(false);
+  const [qualidade, definirQualidade] = useState(-1);
+  const nivel = useRef(-1);
+  const vista = useRef<{ yaw: number; pitch: number; terceira: boolean }>();
+  const plantaAtual = useRef<{ tipo: string; rumo: number; fixo?: Ponto }>({
+    tipo: "",
+    rumo: 0,
+  });
+  const [carregando, carregar] = useState(true);
+  function escolher(nome: string, angulo: number, q?: Ponto) {
+    fixar(q);
+    girar(angulo);
+    if (nome) planta(nome);
+    previsualizar(!!nome);
+  }
+  const [prever, previsualizar] = useState(false);
   const local = useRef<HTMLDivElement>(null),
     socket = useRef<Socket>(),
     motor = useRef<ReturnType<typeof cena>>();
@@ -42,23 +89,60 @@ export default function Sala({
     [tela, expandir] = useState(false),
     [tentativa, repetir] = useState(0),
     [falha, erro] = useState("");
+  const [bolsa, abrir] = useState(false),
+    teclas = ["KeyA", "KeyD", "KeyW", "KeyS"];
   useEffect(() => {
+    if (!tela) return;
     function volta() {
       if (!document.fullscreenElement) expandir(false);
     }
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape" && !document.fullscreenElement) expandir(false);
+    }
     document.addEventListener("fullscreenchange", volta);
-    return () => document.removeEventListener("fullscreenchange", volta);
-  }, []);
-  function ampliar() {
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("fullscreenchange", volta);
+      document.removeEventListener("keydown", esc);
+      try {
+        screen.orientation?.unlock?.();
+      } catch {}
+      motor.current?.tecla("ShiftLeft", false);
+    };
+  }, [tela]);
+  async function ampliar() {
+    abrir(false);
     if (tela) {
-      if (document.fullscreenElement) void document.exitFullscreen();
       expandir(false);
-    } else {
-      expandir(true);
-      quadro.current?.requestFullscreen?.().catch(() => {});
+      if (document.fullscreenElement)
+        await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    expandir(true);
+    try {
+      await quadro.current?.requestFullscreen?.();
+    } catch {}
+    if (matchMedia("(pointer:coarse)").matches && quadro.current) {
+      const o = screen.orientation as ScreenOrientation & {
+        lock?: (s: string) => Promise<void>;
+      };
+      try {
+        await o?.lock?.("landscape");
+      } catch {
+        /* O contêiner CSS já ocupa a tela deitada. */
+      }
     }
   }
   const atual = useRef<Mundo>();
+  const recebido = useRef(0);
+  const [guia, orientar] = useState({
+    ilha: -1,
+    metros: 0,
+    perto: false,
+    recurso: -1,
+    caixa: -1,
+    segundos: 0,
+  });
   useEffect(() => {
     const s = io({
       path: "/api/a6b7e9c4f/sala",
@@ -68,6 +152,20 @@ export default function Sala({
       forceNew: true,
     });
     socket.current = s;
+    s.on("folego", (nadando: boolean, energia: number) =>
+      set((anterior) =>
+        anterior
+          ? {
+              ...anterior,
+              eu: {
+                ...anterior.eu,
+                nadando,
+                vitais: { ...anterior.eu.vitais, energia },
+              },
+            }
+          : anterior,
+      ),
+    );
     s.on("aviso", mensagem)
       .on("connect_error", () => mensagem("Falha na conexão com a sala."))
       .on("disconnect", (motivo) => {
@@ -78,6 +176,7 @@ export default function Sala({
       mensagem("");
     });
     s.on("estado", (estado: Mundo) => {
+      recebido.current = performance.now();
       atual.current = estado;
       set(estado);
     });
@@ -92,29 +191,73 @@ export default function Sala({
       s.emit("acao", { tipo, ...dados, seq: atual.current.eu.sequencia + 1 });
     }
   };
+  useEffect(() => {
+    plantaAtual.current = { tipo: prever ? obra : "", rumo, fixo };
+    motor.current?.prever(prever ? obra : "", rumo, fixo);
+  }, [prever, obra, rumo, fixo]);
+  const pronto = !!cat;
   const mostrar = !!w && ![3, 4, 5].includes(w.modo);
   useEffect(() => {
-    if (!mostrar) return;
+    if (!mostrar || !pronto) return;
     let ativo = true;
-    import("./mundo")
-      .then(({ cena }) => {
-        if (ativo && local.current && atual.current && socket.current)
-          motor.current = cena(
-            local.current,
-            atual.current,
-            socket.current,
-            agir,
-          );
+    const el = local.current;
+    carregar(true);
+    erro("");
+    let checar: number;
+    function falhou() {
+      if (!ativo) return;
+      if (!leve) {
+        modoLeve(true);
+        return;
+      }
+      carregar(false);
+      clearInterval(checar);
+      erro(
+        "O navegador não conseguiu iniciar o 3D. Feche outras abas e tente novamente. A sala precisa de WebGL.",
+      );
+    }
+    // Uma conexão lenta não é uma falha da GPU. Espere pelo primeiro quadro.
+    Promise.all([import("./mundo"), leve ? import("./leve") : null])
+      .then(([{ cena }, alternativo]) => {
+        if (!ativo || !el || !atual.current || !socket.current) return;
+        motor.current = cena(
+          el,
+          atual.current,
+          socket.current,
+          agir,
+          falhou,
+          alternativo?.renderizadorEconomico,
+          leve ? -1 : nivel.current,
+          vista.current,
+        );
+        const q = plantaAtual.current;
+        motor.current.prever(q.tipo, q.rumo, q.fixo);
+        checar = window.setInterval(() => {
+          if (el.querySelector('canvas[data-pronto="1"]')) {
+            carregar(false);
+            clearInterval(checar);
+          }
+        }, 200);
       })
       .catch((e) => {
-        console.error("Falha ao abrir o cenário", e);
-        erro(String(e));
+        if (!ativo) return;
+        console.warn("Inicialização 3D", e);
+        if (e?.name === "ChunkLoadError") {
+          carregar(false);
+          erro(
+            "A conexão foi interrompida ao baixar o cenário. Tente novamente.",
+          );
+        } else falhou();
       });
     return () => {
       ativo = false;
+      clearInterval(checar);
+      if (motor.current) vista.current = motor.current.vista();
       motor.current?.fechar();
+      motor.current = undefined;
+      el?.replaceChildren();
     };
-  }, [mostrar, tentativa, !!cat]);
+  }, [mostrar, pronto, tentativa, leve]);
   const corredores = useMemo(
     () =>
       w?.modo === 5 && cat
@@ -127,6 +270,133 @@ export default function Sala({
     [w, cat],
   );
   const p = w?.eu;
+  const [foco, mirar] = useState<ReturnType<ReturnType<typeof cena>["foco"]>>();
+  const [interior, entrarCasa] = useState(-1);
+  const fases = [
+    "Fundação",
+    "Estrutura",
+    "Paredes",
+    "Telhado",
+    "Cabana pronta",
+  ];
+  const casa = w?.obras
+    .map((o, i) => ({ ...o, i }))
+    .filter(
+      (o) =>
+        p &&
+        o.tipo === "Casa" &&
+        o.dono === p.id &&
+        !o.desmontada &&
+        Math.hypot(o.x - p.x, o.z - p.z) < 5,
+    )
+    .sort((a, b) => a.etapa - b.etapa)[0];
+  const [porto, setPorto] = useState(-1);
+  useEffect(() => {
+    if (!mostrar) return;
+    const timer = setInterval(() => {
+      const estado = atual.current,
+        pos = motor.current?.posicao();
+      if (estado && pos) {
+        const ilha = regiao(pos.x, pos.z),
+          f =
+            estado.bandeiras?.[
+              indiceLocal(estado.bandeiras, ilha, pos.x, pos.z)
+            ];
+        const d = f ? Math.hypot(f.x - pos.x, f.z - pos.z) : 0;
+        const proximo = {
+          ilha: f?.id ?? -1,
+          metros: Math.ceil(d),
+          perto: !!f && d <= f.raio && terreno(pos.x, pos.z, ilha).d >= 0,
+          recurso: motor.current?.recurso() ?? -1,
+          caixa: motor.current?.caixa() ?? -1,
+          segundos: f?.tomada
+            ? Math.max(
+                0,
+                Math.ceil(
+                  (f.tomada.ate -
+                    estado.agora -
+                    performance.now() +
+                    recebido.current) /
+                    1000,
+                ),
+              )
+            : 0,
+        };
+        orientar((prev) =>
+          JSON.stringify(prev) === JSON.stringify(proximo) ? prev : proximo,
+        );
+      }
+      const alvo = motor.current?.foco();
+      mirar((prev) =>
+        JSON.stringify(prev) === JSON.stringify(alvo) ? prev : alvo,
+      );
+      entrarCasa(
+        estado && pos
+          ? estado.obras.findIndex(
+              (o) =>
+                coberto(estado, estado.eu, o) &&
+                o.vida > 0 &&
+                o.dono === estado.eu.id &&
+                Math.hypot(o.x - pos.x, o.z - pos.z) < 1,
+            )
+          : -1,
+      );
+      const proximas =
+        estado && pos && !estado.eu.barco
+          ? estado.obras
+              .map((o, i) => ({
+                o,
+                i,
+                d: Math.hypot(o.x - pos.x, o.z - pos.z),
+              }))
+              .filter((a) => !a.o.desmontada && a.d < 4.9)
+              .sort((a, b) => a.d - b.d)
+          : [];
+      const foco = motor.current?.obra();
+      const incompletas = proximas.filter((a) => a.o.etapa < a.o.total);
+      selecionarObra(
+        (incompletas.find((a) => a.i === foco) || incompletas[0])?.i ?? -1,
+      );
+      selecionarLoja(
+        proximas.find((a) => a.o.vida && ["Tenda", "Loja"].includes(a.o.tipo))
+          ?.i ?? -1,
+      );
+      if (!estado || !pos || estado.eu.barco) {
+        setPorto(-1);
+        return;
+      }
+      let melhor = -1,
+        d = 4.55;
+      estado.obras.forEach((o, i) => {
+        if (
+          !o.vida ||
+          o.desmontada ||
+          (o.teste && !estado.eu.ilimitado) ||
+          !["Canoa", "Pesqueiro", "Jangada", "Barco", "Veleiro"].includes(
+            o.tipo,
+          )
+        )
+          return;
+        const distancia = Math.hypot(o.x - pos.x, o.z - pos.z);
+        if (distancia < d) {
+          d = distancia;
+          melhor = i;
+        }
+      });
+      setPorto(melhor);
+    }, 240);
+    return () => clearInterval(timer);
+  }, [mostrar]);
+  const marco = w?.bandeiras?.[guia.ilha];
+  const dono = w?.jogadores.find((j) => j.id === marco?.dono);
+  const aliado =
+    dono &&
+    w?.pactos.some(([a, b]) => a === dono.id && b === p?.id) &&
+    w.pactos.some(([a, b]) => b === dono.id && a === p?.id);
+  const tomada = marco?.tomada;
+  const bau = w?.suprimentos?.[guia.caixa];
+  const coleta = w?.recursos[guia.recurso];
+  const alerta = w?.bandeiras?.find((f) => f.dono === p?.id && f.tomada);
   const pessoas = w
     ? [...w.jogadores, ...w.bots].filter((a) => a.id !== p?.id)
     : [];
@@ -209,18 +479,31 @@ export default function Sala({
             {p.nome} · {p.heroi} · {cat.herois[p.heroi]}
           </p>
           <strong>
-            {p.acoes - p.gastas} ações ·{" "}
-            {Math.ceil(cat.config.minutos - p.tempo / 60)} min · {p.vida} vida ·{" "}
-            {p.escudo} escudo
+            {p.ilimitado
+              ? "∞ Tempo e ações livres"
+              : p.acoes -
+                p.gastas +
+                " ações · " +
+                Math.ceil(cat.config.minutos - p.tempo / 60) +
+                " min"}{" "}
+            · {p.vida} vida · {p.escudo} escudo
           </strong>
           {mostrar && (
             <>
               <p>
                 {
                   [
-                    "Conquiste " +
-                      w.alvo * 5 +
-                      " pontos construindo e cumprindo missões.",
+                    (treino ? "Treino livre · " : "") +
+                      (w.regras?.objetivo || "Expansão") +
+                      " · " +
+                      (w.regras?.objetivo === "Expansão"
+                        ? "Mantenha um território e alcance " +
+                          w.alvo * 5 +
+                          " pontos. "
+                        : "") +
+                      "Procure a bandeira e instale um marco a pé. Mantenha a posição por " +
+                      w.regras?.captura +
+                      " s. Para invadir, neutralize os guardas e defesas. Consulte as licenças e as tendas na mochila.",
                     "Reconstruam " + w.alvo + " casas juntos.",
                     "Marco " +
                       w.marco +
@@ -230,105 +513,829 @@ export default function Sala({
                   ][w.modo]
                 }
               </p>
-              {Object.entries(w.territorios || {}).map(([local, dono]) => (
-                <small key={local}>
-                  {local} · {dono}{" "}
-                </small>
-              ))}
+              {w.regras && (
+                <p>
+                  {p.dominios || 0}/{p.maxTerras} territórios · {p.den} D ·{" "}
+                  {peso(p.mochila)} kg · {p.nota} de desenvolvimento
+                </p>
+              )}
               <div
                 ref={quadro}
                 className={tela ? styles.imersivo : styles.quadro}
               >
-                <div className={styles.cena} ref={local} />
-                <div className={styles.toque}>
-                  <button
-                    className={styles.joy}
-                    aria-label="Joystick"
-                    onPointerDown={(e) =>
-                      e.currentTarget.setPointerCapture(e.pointerId)
-                    }
-                    onPointerMove={(e) => {
-                      if (!e.currentTarget.hasPointerCapture(e.pointerId))
-                        return;
-                      const b = e.currentTarget.getBoundingClientRect(),
-                        x = e.clientX - b.left - b.width / 2,
-                        y = e.clientY - b.top - b.height / 2;
-                      ["KeyA", "KeyD", "KeyW", "KeyS"].forEach((k, i) =>
-                        motor.current?.tecla(
-                          k,
-                          [x < -9, x > 9, y < -9, y > 9][i],
-                        ),
-                      );
-                    }}
-                    onLostPointerCapture={() =>
-                      ["KeyA", "KeyD", "KeyW", "KeyS"].forEach((k) =>
-                        motor.current?.tecla(k, false),
-                      )
-                    }
-                  >
-                    ✥
-                  </button>
-                  <button onClick={() => motor.current?.pular()}>Saltar</button>
-                  <button onClick={() => motor.current?.coletar()}>
-                    Coletar
-                  </button>
-                  <button
-                    onClick={() =>
-                      alert(
-                        Object.entries(w.eu.mochila)
-                          .map(([k, v]) => k + " × " + v)
-                          .join(", "),
-                      )
-                    }
-                  >
-                    Mochila
-                  </button>
-                  <button
-                    onClick={() =>
-                      agir("construir", { indice: motor.current?.obra() })
-                    }
-                  >
-                    Encaixar
-                  </button>
-                </div>
-                <div className={styles.hud}>
-                  <button onClick={ampliar}>
-                    {tela ? "Sair da tela cheia" : "Tela cheia"}
-                  </button>
-                  <select
-                    aria-label="Qualidade gráfica"
-                    defaultValue="-1"
-                    onChange={(e) =>
-                      motor.current?.qualidade(Number(e.target.value))
-                    }
-                  >
-                    {["Automático", "Baixo", "Médio", "Alto"].map((q, i) => (
-                      <option key={q} value={i - 1}>
-                        {q}
-                      </option>
-                    ))}
-                  </select>
-                  {tela && (
-                    <button onClick={() => motor.current?.camera()}>
-                      Câmera
-                    </button>
+                <div className={styles.campoJogo}>
+                  {carregando && !falha && (
+                    <div className={styles.modoLeve} role="status">
+                      {leve
+                        ? "Iniciando 3D econômico…"
+                        : "Preparando cenário 3D…"}
+                      {!leve && (
+                        <button onClick={() => modoLeve(true)}>
+                          Usar 3D econômico
+                        </button>
+                      )}
+                    </div>
                   )}
-                </div>
-                <Mapa motor={motor} w={w} />
-                {falha && (
-                  <div className={styles.erroGpu}>
-                    {falha}
+                  {marco && !bolsa && !p.sono && (
+                    <div
+                      className={styles.territorio}
+                      data-dono={
+                        dono?.id === p.id ? "eu" : dono ? "rival" : "livre"
+                      }
+                    >
+                      <strong>
+                        ⚑ {marco.nome} ·{" "}
+                        {dono?.id === p.id
+                          ? "Seu território"
+                          : dono?.nome || marco.estado}{" "}
+                        · {guia.metros} m
+                      </strong>
+                      {marco.reforco && (
+                        <span>
+                          {dono?.id === p.id
+                            ? "Reforço ativo"
+                            : "Reforçado · requer 1 carta de Batalha"}
+                        </span>
+                      )}
+                      {guia.perto &&
+                        dono?.id === p.id &&
+                        !marco.reforco &&
+                        !tomada &&
+                        !marco.invasao &&
+                        !marco.venda &&
+                        (p.reforcos ? (
+                          <button
+                            onClick={() =>
+                              agir("destacarReforco", { base: marco.id })
+                            }
+                          >
+                            Reforçar · {p.reforcos}{" "}
+                            {p.reforcos === 1 ? "carta" : "cartas"}
+                          </button>
+                        ) : (
+                          <span>Reforço nos baús · veja Cartas na mochila</span>
+                        ))}
+                      {alerta && alerta !== marco && (
+                        <span>Defenda {alerta.nome}!</span>
+                      )}
+                      {p.nadando && (
+                        <span>
+                          {p.vitais.energia <= 0
+                            ? "Cansado · nade devagar até a margem"
+                            : "Nadando · " +
+                              Math.ceil(p.vitais.energia) +
+                              "% de energia"}
+                        </span>
+                      )}
+                      {w.perigo &&
+                        Math.hypot(w.perigo.x - p.x, w.perigo.z - p.z) < 8 && (
+                          <span role="alert">
+                            {w.perigo.tipo} · Saia do círculo!
+                          </span>
+                        )}
+                      {tomada &&
+                        tomada.id !== p.id &&
+                        guia.perto &&
+                        !tomada.rival && (
+                          <button onClick={() => agir("conquistar")}>
+                            Contestar
+                          </button>
+                        )}
+                      {guia.perto &&
+                        !tomada &&
+                        dono?.id === p.id &&
+                        !marco.invasao &&
+                        !prever && (
+                          <button onClick={() => abrir(true)}>
+                            {marco.melhorias
+                              ? "Gerir terreno · " + marco.valor + " D"
+                              : "Depósito e defesas"}
+                          </button>
+                        )}
+                      {tomada ? (
+                        <span>
+                          {tomada.id === p.id
+                            ? "Conquistando"
+                            : w.jogadores.find((j) => j.id === tomada.id)
+                                ?.nome + " na bandeira"}{" "}
+                          ·{" "}
+                          {tomada.pausada
+                            ? "Em disputa"
+                            : guia.segundos
+                              ? guia.segundos + " s"
+                              : "Confirmando…"}
+                        </span>
+                      ) : (
+                        guia.perto &&
+                        !p.barco &&
+                        dono?.id !== p.id &&
+                        !w.fim &&
+                        (aliado || marco.protegida ? (
+                          <span>
+                            {aliado ? "Ilha aliada" : "Território protegido"}
+                          </span>
+                        ) : (dono || marco.estado === "NPC") &&
+                          marco.invasao?.id !== p.id ? (
+                          <button onClick={() => agir("invadir")}>
+                            Invadir · G
+                          </button>
+                        ) : (
+                          <button onClick={() => agir("conquistar")}>
+                            Conquistar território · G · {w.regras.madeiraMarco}{" "}
+                            troncos + {w.regras.pedraMarco} pedras
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                  {p.sono && (
+                    <div className={styles.sono} role="status">
+                      <strong>Descansando na cabana</strong>
+                      <span>
+                        Você recupera energia em 8 segundos. Um ataque
+                        interrompe o sono.
+                      </span>
+                      <button onClick={() => agir("acordar")}>
+                        Acordar agora
+                      </button>
+                    </div>
+                  )}
+                  {!bolsa &&
+                    !p.sono &&
+                    porto < 0 &&
+                    !p.barco &&
+                    !prever &&
+                    canteiro < 0 &&
+                    balcao < 0 && (
+                      <div className={styles.acaoLocal}>
+                        {bau && bau.volta <= w.agora && !p.nadando && (
+                          <button
+                            onClick={() =>
+                              agir("abrirCaixa", { indice: guia.caixa })
+                            }
+                          >
+                            Abrir baú · {bau.item} + {bau.carta} · E
+                          </button>
+                        )}
+                        {!bau &&
+                          coleta &&
+                          !coleta.volta &&
+                          interior < 0 &&
+                          !foco && (
+                            <span>
+                              {coleta.tipo === "tronco" && coleta.golpes < 3
+                                ? p.equipado !== "machado"
+                                  ? "Equipe o machado"
+                                  : !p.durabilidade
+                                    ? "Afie o machado com pedra"
+                                    : "Cortar madeira · " +
+                                      (coleta.golpes === 2.5
+                                        ? 3
+                                        : coleta.golpes) +
+                                      "/4 · E" +
+                                      (coleta.bem ? " · " + coleta.bem : "")
+                                : "Coletar " +
+                                  (coleta.bem || coleta.tipo) +
+                                  " · E"}
+                            </span>
+                          )}
+                        {interior >= 0 && (
+                          <button
+                            disabled={!w.noite}
+                            onClick={() => agir("dormir", { indice: interior })}
+                          >
+                            {w.noite ? "Dormir · 8 s" : "Durma aqui à noite"}
+                          </button>
+                        )}
+                        {foco && (
+                          <span>
+                            {foco.nome} ·{" "}
+                            {foco.etapa !== undefined &&
+                            foco.etapa !== foco.total
+                              ? (foco.nome === "Casa"
+                                  ? fases[foco.etapa] + " · "
+                                  : "") +
+                                foco.etapa +
+                                "/" +
+                                foco.total
+                              : foco.vida
+                                ? foco.vida + " ♥"
+                                : "Em ruínas"}
+                          </span>
+                        )}
+                        {foco?.indice !== undefined &&
+                          foco.vida > 0 &&
+                          w.obras[foco.indice]?.tipo === "Portão" &&
+                          w.obras[foco.indice].dono === p.id && (
+                            <button
+                              onClick={() =>
+                                agir("portao", {
+                                  indice: foco.indice,
+                                  aberto: !w.obras[foco.indice!].aberto,
+                                })
+                              }
+                            >
+                              {w.obras[foco.indice].aberto
+                                ? "Fechar portão"
+                                : "Abrir portão para todos"}
+                            </button>
+                          )}
+                        {foco?.atacavel && (
+                          <button
+                            aria-label="Atacar alvo"
+                            onClick={() => motor.current?.atacar()}
+                          >
+                            <GiAxeSwing />{" "}
+                            {foco.indice != null && p.equipado === "machado"
+                              ? "Machado"
+                              : "Atacar"}{" "}
+                            · Q
+                          </button>
+                        )}
+                        {foco?.indice !== undefined &&
+                          foco.etapa === foco.total &&
+                          foco.vida < 10 &&
+                          !w.obras[foco.indice]?.teste && (
+                            <button
+                              onClick={() =>
+                                agir("reparar", { indice: foco.indice })
+                              }
+                            >
+                              Reparar · 1 tábua
+                            </button>
+                          )}
+                      </div>
+                    )}
+                  {!bolsa &&
+                    (p.barco > 0 ||
+                      (!prever &&
+                        canteiro < 0 &&
+                        balcao < 0 &&
+                        porto >= 0 &&
+                        w.obras[porto])) && (
+                      <button
+                        className={styles.embarque}
+                        title="Entrar ou sair do barco · B"
+                        onClick={() =>
+                          p.barco
+                            ? agir("sair")
+                            : agir("embarcar", { indice: porto })
+                        }
+                      >
+                        <FiAnchor />{" "}
+                        {p.barco
+                          ? "Desembarcar"
+                          : "Entrar · " + w.obras[porto].tipo}{" "}
+                        <kbd aria-hidden="true">B</kbd>
+                      </button>
+                    )}
+                  <div className={styles.cena} ref={local} />
+                  <div className={styles.toque}>
                     <button
-                      onClick={() => {
-                        erro("");
-                        repetir((t) => t + 1);
+                      className={styles.joy}
+                      aria-label="Joystick"
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                      }}
+                      onPointerMove={(e) => {
+                        const el = e.currentTarget;
+                        if (!el.hasPointerCapture(e.pointerId)) return;
+                        const q = posicao(el, e.clientX, e.clientY),
+                          x = q.x - el.clientWidth / 2,
+                          y = q.z - el.clientHeight / 2,
+                          k = Math.max(1, Math.hypot(x, y) / 29);
+                        el.style.setProperty("--dx", x / k + "px");
+                        el.style.setProperty("--dy", y / k + "px");
+                        teclas.forEach((t, i) =>
+                          motor.current?.tecla(
+                            t,
+                            [x < -10, x > 10, y < -10, y > 10][i],
+                          ),
+                        );
+                      }}
+                      onLostPointerCapture={(e) => {
+                        e.currentTarget.style.removeProperty("--dx");
+                        e.currentTarget.style.removeProperty("--dy");
+                        teclas.forEach((t) => motor.current?.tecla(t, false));
                       }}
                     >
-                      Tentar novamente
+                      <span />
                     </button>
+                    <button
+                      aria-label="Correr"
+                      title="Segure para correr"
+                      className={styles.correr}
+                      onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        motor.current?.tecla("ShiftLeft", true);
+                      }}
+                      onLostPointerCapture={() =>
+                        motor.current?.tecla("ShiftLeft", false)
+                      }
+                    >
+                      <GiSprint />
+                    </button>
+                    <button
+                      aria-label="Saltar"
+                      title="Saltar"
+                      className={styles.salto}
+                      onClick={() => motor.current?.pular()}
+                    >
+                      <GiJumpAcross />
+                    </button>
+                    <button
+                      aria-label="Coletar"
+                      title="Coletar"
+                      className={styles.coleta}
+                      onClick={() => motor.current?.coletar()}
+                    >
+                      {p.equipado === "mãos" ? (
+                        <GiOpenPalm />
+                      ) : p.equipado === "machado" ? (
+                        <GiWoodAxe />
+                      ) : (
+                        <GiAxeSwing />
+                      )}
+                    </button>
+                    <button
+                      aria-label="Mochila"
+                      title="Mochila"
+                      aria-expanded={bolsa}
+                      className={styles.mochila}
+                      onClick={() => abrir(!bolsa)}
+                    >
+                      <GiBackpack />
+                    </button>
+                    <button
+                      aria-label="Encaixar"
+                      title="Encaixar"
+                      className={styles.martelo}
+                      onClick={() =>
+                        agir("construir", {
+                          indice:
+                            canteiro >= 0 ? canteiro : motor.current?.obra(),
+                        })
+                      }
+                    >
+                      <GiHammerNails />
+                    </button>
+                    {p.barco ? (
+                      <button
+                        className={styles.pesca}
+                        aria-label="Ancorar ou soltar"
+                        onClick={() => agir("ancorar")}
+                      >
+                        <FiAnchor />
+                      </button>
+                    ) : (
+                      <button
+                        aria-label="Pescar"
+                        title="Pescar"
+                        className={styles.pesca}
+                        onClick={() =>
+                          agir(
+                            p.pesca && p.pesca + 5500 > w.agora
+                              ? "puxar"
+                              : "lançar",
+                          )
+                        }
+                      >
+                        {!!p.pesca &&
+                        p.pesca <= w.agora &&
+                        p.pesca + 5500 > w.agora ? (
+                          <GiFishingHook color="#ffd378" />
+                        ) : (
+                          <GiFishingPole />
+                        )}
+                      </button>
+                    )}
                   </div>
-                )}
+                  <Barra
+                    key={p.id}
+                    w={w}
+                    cat={cat}
+                    agir={agir}
+                    motor={motor}
+                    bolsa={bolsa}
+                    porto={porto}
+                    projeto={prever ? obra : ""}
+                    rumo={rumo}
+                    escolher={escolher}
+                    fixo={fixo}
+                    alvo={canteiro}
+                    balcao={balcao}
+                    aviso={aviso}
+                    refocar={() =>
+                      local.current
+                        ?.querySelector("canvas")
+                        ?.focus({ preventScroll: true })
+                    }
+                  />
+                  {tela && (
+                    <div className={styles.medidores}>
+                      <span>
+                        <FiHeart />
+                        {p.vida}
+                      </span>
+                      <span>
+                        <FiZap />
+                        {Math.round(p.vitais.energia)}%{" "}
+                        {p.nadando &&
+                          (p.vitais.energia <= 0
+                            ? "Nado lento"
+                            : "Nado · " +
+                              Math.floor(p.vitais.energia / 2.65) +
+                              " m até cansar")}
+                      </span>
+                      <span>
+                        {p.ilimitado ? "∞ ADM" : p.acoes - p.gastas + " ações"}
+                      </span>
+                      <span>{w.noite ? "Noite" : "Dia"}</span>
+                      <progress max="100" value={p.vitais.resistencia} />
+                      {w.modo === 0 && (
+                        <span
+                          className={styles.carga}
+                          data-risco={
+                            Math.max(p.vitais.fome, p.vitais.sede) >= 75
+                          }
+                        >
+                          <GiBackpack /> {peso(p.mochila)}/{p.maxKg} kg
+                          {p.vitais.fome >= 75 && (
+                            <button onClick={() => agir("comer")}>
+                              Comer · fome {Math.floor(p.vitais.fome)}%
+                            </button>
+                          )}
+                          {p.vitais.sede >= 75 && (
+                            <button onClick={() => agir("beber")}>
+                              Beber · sede {Math.floor(p.vitais.sede)}%
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {tela && aviso && (
+                    <div role="status" className={styles.recado}>
+                      {aviso}
+                    </div>
+                  )}
+                  {bolsa && (
+                    <div
+                      className={styles.itensJogo}
+                      role="dialog"
+                      aria-label="Inventário"
+                    >
+                      <header>
+                        <GiBackpack /> Mochila{" "}
+                        <button
+                          aria-label="Fechar mochila"
+                          onClick={() => abrir(false)}
+                        >
+                          <FiX />
+                        </button>
+                      </header>
+                      {aviso && <p role="status">{aviso}</p>}
+                      {w.modo === 0 && (
+                        <Provisoes
+                          w={w}
+                          base={guia.ilha}
+                          perto={guia.perto}
+                          agir={agir}
+                        />
+                      )}
+                      <Vilarejo
+                        w={w}
+                        agir={agir}
+                        gestao={!!treino && treino !== "livre"}
+                      />
+                      <div>
+                        {Object.entries(p.mochila)
+                          .filter(([, v]) => v > 0)
+                          .map(([k, v]) => (
+                            <span key={k}>
+                              {k} <b>×{v}</b>
+                            </span>
+                          ))}
+                      </div>
+                      <p>
+                        {Object.values(p.mochila).reduce((a, b) => a + b, 0)}{" "}
+                        unidades · {p.equipado}
+                      </p>
+                      <div>
+                        {Object.entries({
+                          comer: "Comer",
+                          beber: "Beber",
+                          descansar: "Descansar",
+                          serrar: "Serrar",
+                          afiar: "Afiar",
+                          [p.barco ? "sair" : "embarcar"]: p.barco
+                            ? "Desembarcar"
+                            : "Embarcar",
+                        }).map(([id, nome]) => (
+                          <button
+                            key={id}
+                            onClick={() =>
+                              agir(id, { indice: motor.current?.obra() })
+                            }
+                          >
+                            {nome}
+                          </button>
+                        ))}
+                      </div>
+                      <div>
+                        <button onClick={() => agir("desequipar")}>
+                          <GiOpenPalm /> Mãos livres
+                        </button>
+                        {["machado", "picareta", "vara"].map((item) => (
+                          <button
+                            key={item}
+                            disabled={
+                              item === "vara"
+                                ? !p.mochila.vara
+                                : !p.ferramentas?.[item]
+                            }
+                            onClick={() => agir("equipar", { item })}
+                          >
+                            {item === "vara" ? (
+                              <GiFishingPole />
+                            ) : (
+                              <GiAxeSwing />
+                            )}{" "}
+                            {item}
+                          </button>
+                        ))}
+                      </div>
+                      <details open className={styles.guiaCasa}>
+                        <summary>
+                          Minha primeira cabana ·{" "}
+                          {casa ? fases[casa.etapa] : "Preparar o terreno"}
+                        </summary>
+                        <p>
+                          {w.noite ? "Noite" : "Dia"} · {p.mochila.tronco}{" "}
+                          troncos · {p.mochila.tábua} tábuas · {p.mochila.viga}{" "}
+                          vigas
+                        </p>
+                        <ol>
+                          <li>
+                            Equipe o machado, mire numa árvore e use Coletar até
+                            cair. Colete outra vez para guardar a madeira.
+                          </li>
+                          <li>
+                            Serre os troncos até ter quatro tábuas. Uma viga
+                            também serve para cada encaixe.
+                          </li>
+                          <li>
+                            Mire num trecho plano e livre. Posicione a fundação
+                            a alguns passos de você. A porta fica ao sul com a
+                            planta em 0°.
+                          </li>
+                        </ol>
+                        <button
+                          disabled={!p.mochila.tronco}
+                          onClick={() => agir("serrar")}
+                        >
+                          Serrar 1 tronco
+                        </button>
+                        {!casa && (
+                          <button
+                            onClick={() =>
+                              agir("planta", {
+                                obra: "Casa",
+                                rumo,
+                                ...motor.current?.ponto(),
+                              })
+                            }
+                          >
+                            Assentar fundação
+                          </button>
+                        )}
+                        <ol className={styles.etapasCasa}>
+                          {fases.map((nome, j) => (
+                            <li
+                              key={nome}
+                              aria-current={
+                                j === (casa ? casa.etapa + 1 : 0)
+                                  ? "step"
+                                  : undefined
+                              }
+                            >
+                              {casa && casa.etapa >= j ? "✓ " : j + 1 + ". "}
+                              {nome}
+                            </li>
+                          ))}
+                        </ol>
+                        {casa && casa.etapa < casa.total && (
+                          <button
+                            disabled={!p.mochila.tábua && !p.mochila.viga}
+                            onClick={() =>
+                              agir("construir", { indice: casa.i })
+                            }
+                          >
+                            Encaixar {p.mochila.viga ? "viga" : "tábua"} ·{" "}
+                            {fases[casa.etapa + 1]}
+                          </button>
+                        )}
+                        <p>
+                          Use o martelo ou F mirando na obra para encaixar uma
+                          peça por vez. Entre pela porta à noite e escolha
+                          Dormir. O descanso de 8 s restaura energia e até 2 de
+                          vida.
+                        </p>
+                        <p>
+                          Para defender a casa, selecione Muralha ou Portão
+                          abaixo. Encaixe 2 peças por muro e 3 no portão. O dono
+                          pode abrir o portão para todos. Entre por uma abertura
+                          e chegue perto da bandeira ou use Q com o machado para
+                          derrubar o muro. Ataques e construção não consomem
+                          ações estratégicas.
+                        </p>
+                      </details>
+                      <details open>
+                        <summary>
+                          <GiWoodPile /> Construção e materiais
+                        </summary>
+                        <p>
+                          Equipe o machado, golpeie a árvore até cair e colete
+                          de novo. Use Serrar para fazer tábuas. Recolha fibra
+                          nas plantas e pedra nas rochas. Para vender, selecione
+                          Tenda, assente a base em seu território e encaixe três
+                          tábuas. Depois abra Territórios e comércio e escolha
+                          Tenda.
+                        </p>
+                        <select
+                          aria-label="Projeto"
+                          value={obra}
+                          onChange={(e) => planta(e.target.value)}
+                        >
+                          {Object.entries(cat.obras).map(([k, n]) => (
+                            <option key={k} value={k}>
+                              {k} · {n} etapas
+                            </option>
+                          ))}
+                        </select>
+                        <p>
+                          {obra} ·{" "}
+                          {cat.obras[obra] - (obra === "Veleiro" ? 1 : 0)}{" "}
+                          tábuas ou vigas{" "}
+                          {obra === "Veleiro" ? " + 1 tecido" : ""} · Você tem{" "}
+                          {p.mochila.tábua} tábuas e {p.mochila.viga} vigas.
+                          Mire no terreno livre e use o martelo uma vez por
+                          etapa. Barcos, pontes e píeres vão na água.
+                        </p>
+                        <button
+                          onClick={() =>
+                            girar((rumo + Math.PI / 2) % (Math.PI * 2))
+                          }
+                        >
+                          Girar · {Math.round((rumo * 180) / Math.PI)}°
+                        </button>
+                        <button
+                          onClick={() =>
+                            agir("planta", {
+                              obra,
+                              rumo,
+                              ...motor.current?.ponto(),
+                            })
+                          }
+                        >
+                          Posicionar {obra}
+                        </button>
+                        <button
+                          onClick={() => {
+                            fixar(undefined);
+                            previsualizar(!prever);
+                            abrir(false);
+                          }}
+                        >
+                          {prever ? "Ocultar prévia" : "Ver posição no chão"}
+                        </button>
+                      </details>
+                      <details open>
+                        <summary>
+                          <GiFishingPole /> Pesca e oficina
+                        </summary>
+                        <p>
+                          Fabrique uma vara com um tronco e uma fibra. Na
+                          margem, toque na vara e puxe quando aparecer o anzol
+                          dourado.
+                        </p>
+                        {Object.entries(cat.receitas).map(([item, custo]) => (
+                          <button
+                            key={item}
+                            disabled={Object.entries(custo).some(
+                              ([k, v]) => !(p.mochila[k] >= v),
+                            )}
+                            onClick={() => agir("fabricar", { item })}
+                          >
+                            {item} ·{" "}
+                            {Object.entries(custo)
+                              .map(
+                                ([k, v]) =>
+                                  k + " " + (p.mochila[k] || 0) + "/" + v,
+                              )
+                              .join(" + ")}
+                          </button>
+                        ))}
+                      </details>
+                      <p>
+                        Nadar consome 3,2% de energia por metro. Ao esgotar,
+                        você volta à margem. Descanse em terra.
+                      </p>
+                      {p.ilimitado && (
+                        <p>
+                          Canoas de teste · Mire na canoa e embarque.{" "}
+                          {w.obras
+                            .filter((o) => o.teste && o.vida)
+                            .sort(
+                              (a, b) =>
+                                Math.hypot(a.x - p.x, a.z - p.z) -
+                                Math.hypot(b.x - p.x, b.z - p.z),
+                            )
+                            .slice(0, 1)
+                            .map(
+                              (o) =>
+                                "Mais próxima a " +
+                                Math.round(Math.hypot(o.x - p.x, o.z - p.z)) +
+                                " m · " +
+                                Math.round(o.x - p.x) +
+                                " leste / " +
+                                Math.round(o.z - p.z) +
+                                " sul",
+                            )}
+                        </p>
+                      )}
+                      <small>{aviso}</small>
+                    </div>
+                  )}
+                  <div className={styles.hud}>
+                    <button
+                      aria-label={tela ? "Sair da tela cheia" : "Tela cheia"}
+                      title="Tela cheia"
+                      onClick={ampliar}
+                    >
+                      {tela ? <FiMinimize /> : <FiMaximize />}
+                    </button>
+                    <select
+                      aria-label="Qualidade gráfica"
+                      value={leve ? 3 : qualidade}
+                      onChange={(e) => {
+                        const q = Number(e.target.value);
+                        if (q === 3) {
+                          modoLeve(true);
+                          return;
+                        }
+                        nivel.current = q;
+                        definirQualidade(q);
+                        if (leve) modoLeve(false);
+                        else motor.current?.qualidade(q);
+                      }}
+                    >
+                      {[
+                        "Auto 3D",
+                        "Baixo",
+                        "Médio",
+                        "Alto",
+                        "3D econômico",
+                      ].map((q, i) => (
+                        <option key={q} value={i - 1}>
+                          {q}
+                        </option>
+                      ))}
+                    </select>
+                    {tela && (
+                      <button
+                        aria-label="Câmera"
+                        title="Alternar câmera · V"
+                        onClick={() => motor.current?.camera()}
+                      >
+                        <FiCamera />
+                      </button>
+                    )}
+                  </div>
+                  <Mapa motor={motor} w={w} agir={agir} />
+                  {falha && (
+                    <div className={styles.erroGpu}>
+                      {falha}
+                      <button
+                        onClick={() => {
+                          erro("");
+                          modoLeve(false);
+                          repetir((t) => t + 1);
+                        }}
+                      >
+                        Tentar novamente
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
+              {falha && (
+                <Vilarejo
+                  w={w}
+                  agir={agir}
+                  gestao={!!treino && treino !== "livre"}
+                />
+              )}
               <Expedicao
                 w={w}
                 agir={agir}
@@ -397,17 +1404,25 @@ export default function Sala({
                   Girar planta · {Math.round((rumo * 180) / Math.PI)}°
                 </button>
                 <button
-                  onClick={() =>
-                    confirm("Desmontar a sua construção?") &&
-                    agir("desmontar", { indice: motor.current?.obra() })
-                  }
+                  onClick={() => {
+                    const indice = motor.current?.obra() ?? -1;
+                    const alvo = w.obras[indice];
+                    if (!alvo || alvo.dono !== p.id) {
+                      alert("Mire em uma construção sua.");
+                      return;
+                    }
+                    if (confirm("Desmontar " + alvo.tipo + "?"))
+                      agir("desmontar", { indice });
+                  }}
                 >
                   Desmontar
                 </button>
                 <p>
                   Vigas substituem tábuas. Nos barcos você também pode usar
                   remos. O veleiro exige tecido na etapa final. A entrada da
-                  casa fica ao sul quando a planta está em 0°.
+                  casa fica ao sul quando a planta está em 0°. Para selecionar
+                  peças empilhadas, mire para cima no teto ou para baixo no
+                  piso.
                 </p>
                 <select
                   aria-label="Estrutura"
@@ -425,11 +1440,13 @@ export default function Sala({
                     agir("planta", { obra, rumo, ...motor.current?.ponto() })
                   }
                 >
-                  Posicionar à frente · 1 ação
+                  Posicionar à frente
                 </button>
                 <button
                   onClick={() =>
-                    agir("construir", { indice: motor.current?.obra() })
+                    agir("construir", {
+                      indice: canteiro >= 0 ? canteiro : motor.current?.obra(),
+                    })
                   }
                 >
                   Encaixar tábua (F)
@@ -443,7 +1460,7 @@ export default function Sala({
                       })
                     }
                   >
-                    Atacar obra rival · 1 ação
+                    Atacar obra rival
                   </button>
                 )}
                 <button
@@ -464,7 +1481,8 @@ export default function Sala({
                 </button>
                 {w.obras.map(
                   (o, i) =>
-                    !o.desmontada && (
+                    !o.desmontada &&
+                    (!o.teste || p.ilimitado) && (
                       <p key={i}>
                         {o.tipo} · {o.etapa}/{o.total} · {o.solo} · integridade{" "}
                         {o.vida}/10
@@ -506,7 +1524,7 @@ export default function Sala({
                   key={arma}
                   onClick={() => agir("atacar", { arma, alvo: alvoId })}
                 >
-                  Usar {arma} · 1 ação
+                  Usar {arma}
                 </button>
               ))}
               {w.modo === 2 && (
@@ -678,11 +1696,20 @@ export default function Sala({
                 ? b.vitorias - a.vitorias
                 : w.modo === 5
                   ? b.avanco - a.avanco
-                  : b.pontos - a.pontos,
+                  : w.modo === 0
+                    ? (b.placar || 0) - (a.placar || 0)
+                    : b.pontos -
+                      a.pontos +
+                      2 * ((b.dominios || 0) - (a.dominios || 0)),
             )
             .map((j, i) => (
               <div key={j.id}>
-                {i + 1}. {j.nome} {j.papel} · {j.avanco}% · {j.pontos} pontos ·{" "}
+                {i + 1}. {j.nome} {j.papel} · {j.avanco}% ·{" "}
+                {w.modo === 0
+                  ? j.placar || 0
+                  : j.pontos + 2 * (j.dominios || 0)}{" "}
+                pontos{" "}
+                {w.modo === 0 && "· " + (j.dominios || 0) + " territórios"} ·{" "}
                 {j.vitorias} vitórias
               </div>
             ))}

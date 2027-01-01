@@ -26,6 +26,13 @@ function opcoes(b) {
     "Inclua outro jogador ou um NPC.",
   );
   return {
+    ...require("../../src/lib/estrategia").parametros(b),
+    ...Object.fromEntries(
+      Object.keys(require("../../src/lib/estrategia").pesos).map((k) => [
+        "peso_" + k,
+        b["peso_" + k],
+      ]),
+    ),
     personagens: [...new Set(personagens)],
     baralho: [...new Set(baralho)],
     tabuas: inteiro(b.tabuas ?? 3, 10),

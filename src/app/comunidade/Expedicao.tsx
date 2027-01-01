@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { peso } from "../../lib/estrategia";
 import type { Mundo, Comando } from "./mundo";
 import Button from "@/componentes/forms/button";
 import Input from "@/componentes/forms/input";
@@ -143,7 +144,7 @@ export function Expedicao({
       <strong>
         {perto?.[0] || "Canal"} · {Math.round(p.x)}, {Math.round(p.z)}
       </strong>
-      {!p.acoes && (
+      {!p.ilimitado && !p.acoes && (
         <p>
           Exploração livre. Registre leitura para liberar a coleta e a
           construção.
@@ -151,7 +152,11 @@ export function Expedicao({
       )}
       <p>
         Mochila · {Object.values(p.mochila).reduce((a, b) => a + b, 0)} unidades{" "}
-        {w.diaTreino ? "" : "de 160"}
+        {w.modo === 0
+          ? `· ${peso(p.mochila)}/${p.maxKg} kg`
+          : w.diaTreino
+            ? ""
+            : "de 160"}
       </p>
       <div className={s.vitais}>
         {Object.entries(p.vitais).map(([k, v]) => (

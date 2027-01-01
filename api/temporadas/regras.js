@@ -97,7 +97,7 @@ function configurar(b) {
     xp: inteiro(b.xp),
     regras: texto(b.regras, 1000),
     vitoria: texto(b.vitoria, 500),
-    offline: b.offline === true,
+    offline: b.offline !== false,
     desafios: b.desafios === true,
     infiltrados: b.infiltrados === true,
   };

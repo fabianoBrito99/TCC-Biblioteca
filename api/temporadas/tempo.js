@@ -1,7 +1,9 @@
+const G = require("../../src/lib/travessia");
 const { Server } = require("socket.io");
 const { auth } = require("../middlewares/auth");
 const pool = require("../config/mysql.config").promise();
 const { hoje, fase } = require("./regras");
+const J = require("./jornada");
 const game = require("./mundo");
 
 module.exports = function tempo(server) {
@@ -54,7 +56,21 @@ module.exports = function tempo(server) {
     function enviar() {
       for (const [uid, c] of sala.clientes) {
         const p = sala.w.jogadores[uid];
-        if (p) c.socket.emit("estado", game.visao(sala.w, p));
+        if (p?.saiu) {
+          c.socket.emit("aviso", "Saída formal registrada.");
+          c.socket.disconnect();
+          continue;
+        }
+        if (p) {
+          if (c.retorno !== (p.retorno || 0)) {
+            c.retorno = p.retorno || 0;
+            c.socket.emit("corrigir", { x: p.x, z: p.z });
+          }
+          c.socket.emit(
+            "estado",
+            sala.w.jornada ? J.visao(sala.w, p) : game.visao(sala.w, p),
+          );
+        }
       }
     }
     function agendar(fn) {
@@ -63,6 +79,7 @@ module.exports = function tempo(server) {
         socket.emit("aviso", e.publico ? e.message : "Falha ao sincronizar.");
       });
     }
+    let confirmacao;
     async function transacao(acao, entrada = false) {
       if (!entrada && sala.clientes.get(u)?.socket !== socket) return;
       const db = await pool.getConnection();
@@ -90,8 +107,8 @@ module.exports = function tempo(server) {
         };
         Object.assign(t, fase(t, agora));
         const [[m]] = await db.execute(
-          `SELECT nome_login,a.visual FROM usuario LEFT JOIN avatar_usuario a ON a.usuario=usuario.id_usuario JOIN comunidade_usuario ON id_usuario=fk_id_usuario
-     WHERE fk_id_usuario=? AND fk_id_comunidade=? AND status='aceito'`,
+          `SELECT nome_login,a.visual,usuario.tipo_usuario,comunidade_usuario.nivel_acesso FROM usuario LEFT JOIN avatar_usuario a ON a.usuario=usuario.id_usuario JOIN comunidade_usuario ON id_usuario=fk_id_usuario
+     WHERE fk_id_usuario=? AND fk_id_comunidade=? AND comunidade_usuario.status='aceito'`,
           [u, t.comunidade],
         );
         if (!m || socket.data.exp * 1000 < now) {
@@ -105,32 +122,55 @@ module.exports = function tempo(server) {
      WHERE m.temporada=? AND r.usuario=?`,
           [agora, id, u],
         );
-        const w = sala.w
-          ? structuredClone(sala.w)
-          : row.partida
-            ? typeof row.partida === "string"
-              ? JSON.parse(row.partida)
-              : row.partida
-            : game.povoar(t);
-        const p = game.entrar(
-          w,
-          u,
-          m.nome_login,
-          t,
-          {
-            acoes: +s.acoes,
-            conclusoes: +s.conclusoes,
-            avanco: Math.floor(+s.avanco),
-          },
-          agora,
-        );
+        // A linha bloqueada prevalece se outra instância já confirmou uma jogada.
+        const salvo =
+          typeof row.partida === "string"
+            ? JSON.parse(row.partida)
+            : row.partida;
+        const w =
+          sala.w && (sala.w.revisao || 0) >= (salvo?.revisao || 0)
+            ? structuredClone(sala.w)
+            : salvo ||
+              (t.config.jornada
+                ? J.novo(t.config.jornada, t.config.jogadores)
+                : game.povoar(t));
+        w.revisao = (w.revisao || 0) + 1;
+        let leituras;
+        if (w.jornada) {
+          const [linhas] = await db.execute(
+            "SELECT DATEDIFF(r.dia,?)+1 d,SUM(r.quantidade) q FROM registro_temporada r JOIN meta_temporada m ON r.meta=m.id WHERE m.temporada=? AND m.unidade=? AND r.usuario=? GROUP BY r.dia",
+            [t.inicio, id, w.jornada.unidade, u],
+          );
+          leituras = Object.fromEntries(linhas.map((a) => [a.d, Number(a.q)]));
+        }
+        const p = w.jornada
+          ? J.entrar(w, u, m.nome_login, t.dia, leituras)
+          : game.entrar(
+              w,
+              u,
+              m.nome_login,
+              t,
+              {
+                acoes: +s.acoes,
+                conclusoes: +s.conclusoes,
+                avanco: Math.floor(+s.avanco),
+              },
+              agora,
+            );
+        p.ilimitado = require("./acesso")(m);
+        const embarcado = p.barco;
+        if (!w.jornada) game.prepararCanoas(w, p);
+        if (embarcado && !p.barco) socket.emit("corrigir", { x: p.x, z: p.z });
         p.visual =
           typeof m.visual === "string" ? JSON.parse(m.visual) : m.visual;
         const cli = sala.clientes.get(u);
-        if (cli && cli.dia === agora) p.tempo += (now - cli.conta) / 1000;
+        if ((w.jornada || !p.ilimitado) && cli && cli.dia === agora && !w.fim)
+          p.tempo += (now - cli.conta) / 1000;
         const online = new Set(sala.clientes.keys());
-        online.add(u);
+        if (socket.connected) online.add(u);
+        else online.delete(u);
         if (
+          !w.jornada &&
           !game.permitido(p, t) &&
           !w.fim &&
           (w.modo >= 3 || p.exilado || p.tempo >= t.config.minutos * 60)
@@ -152,7 +192,19 @@ module.exports = function tempo(server) {
           return;
         }
         if (acao) {
-          game.agir(w, p, t, acao, now, online);
+          if (w.jornada) {
+            if (acao.tipo === "saidaFormal") {
+              require("./regras").exigir(
+                p.ilimitado &&
+                  acao.seq === p.sequencia + 1 &&
+                  Number.isSafeInteger(acao.alvo) &&
+                  acao.alvo >= 0,
+                "Administração restrita.",
+              );
+              J.desistir(w, acao.alvo, u, acao.motivo);
+              p.sequencia++;
+            } else J.agir(w, p, acao, now);
+          } else game.agir(w, p, t, acao, now, online);
           if (acao.tipo === "desafiar")
             await db.execute(
               "INSERT INTO notificacoes(fk_id_usuario,tipo,mensagem) VALUES(?, 'desafio',?)",
@@ -173,13 +225,32 @@ module.exports = function tempo(server) {
             d.validado = Number(ate.pontos);
           }
         }
-        game.atualizar(w, t, now, online);
+        if (w.jornada) J.atualizar(w, t, now, online);
+        else game.atualizar(w, t, now, online);
         await db.execute("UPDATE temporada SET partida=? WHERE id=?", [
           JSON.stringify(w),
           id,
         ]);
         await db.commit();
         sala.w = w;
+        // Confirmar no prazo da bandeira sem esperar o próximo ciclo de quatro segundos.
+        if (!w.jornada && acao?.tipo === "conquistar") {
+          clearTimeout(confirmacao);
+          const ate = w.bandeiras.find((f) => f.tomada?.id === u)?.tomada.ate;
+          if (ate)
+            confirmacao = setTimeout(
+              () =>
+                agendar(() => {
+                  if (
+                    sala.w.bandeiras.some(
+                      (f) => f.tomada?.id === u && f.tomada.ate === ate,
+                    )
+                  )
+                    return transacao();
+                }),
+              Math.max(0, ate - Date.now() + 5),
+            );
+        }
         if (entrada) {
           if (cli) cli.socket.disconnect();
           socket.emit("catalogo", {
@@ -196,8 +267,10 @@ module.exports = function tempo(server) {
           cli.conta = now;
           cli.dia = agora;
         }
-        if (acao && ["embarcar", "sair"].includes(acao.tipo))
+        if (acao && ["embarcar", "sair"].includes(acao.tipo)) {
           socket.emit("corrigir", { x: p.x, z: p.z });
+          socket.emit("folego", !!p.nadando, p.vitais.energia);
+        }
         enviar();
       } catch (e) {
         await db.rollback();
@@ -231,24 +304,54 @@ module.exports = function tempo(server) {
         if (sala.clientes.get(u) !== cli || sala.w.fim) return;
         const p = sala.w.jogadores[u],
           now = Date.now();
-        if (game.mover(sala.w, p, b.x, b.z, (now - cli.move) / 1000, now)) {
+        const antes = p.nadando;
+        if (
+          sala.w.jornada
+            ? p.tempo + (now - cli.conta) / 1000 <
+                p.tempo + J.segundos(sala.w, p) &&
+              J.mover(sala.w, p, b.x, b.z, (now - cli.move) / 1000)
+            : game.mover(
+                sala.w,
+                p,
+                b.x,
+                b.z,
+                (now - cli.move) / 1000,
+                now,
+                sala.clientes,
+              )
+        ) {
           cli.move = now;
           if (p.barco)
             for (const [id, c] of sala.clientes)
               if (id !== u && sala.w.jogadores[id].barco === p.barco)
                 c.socket.emit("corrigir", { x: p.x, z: p.z });
           for (const [uid, c] of sala.clientes)
-            if (uid !== u)
-              c.socket.volatile.emit("movimento", { id: u, x: p.x, z: p.z });
+            if (
+              uid !== u &&
+              (!sala.w.jornada || J.visivel(sala.w, sala.w.jogadores[uid], p))
+            )
+              c.socket.volatile.emit("movimento", {
+                id: u,
+                ...(sala.w.jornada
+                  ? G.projetar(sala.w.mapa, sala.w.jogadores[uid], p)
+                  : { x: p.x, z: p.z }),
+                nadando: !!p.nadando,
+              });
         } else socket.emit("corrigir", { x: p.x, z: p.z });
+        if (antes !== p.nadando || p.nadando)
+          socket.emit("folego", !!p.nadando, p.vitais.energia);
       });
     });
     const timer = setInterval(() => agendar(() => transacao()), 4000);
     socket.on("disconnect", () => {
       clearInterval(timer);
+      clearTimeout(confirmacao);
       agendar(async () => {
         try {
-          if (sala.clientes.get(u)?.socket === socket) await transacao();
+          if (sala.clientes.get(u)?.socket === socket) {
+            if (!sala.w.jornada) game.interromper(sala.w, u);
+            await transacao();
+          }
         } finally {
           if (sala.clientes.get(u)?.socket === socket) sala.clientes.delete(u);
           if (--sala.conexoes === 0 && salas.get(id) === sala) salas.delete(id);

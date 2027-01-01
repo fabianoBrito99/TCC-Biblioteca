@@ -1,5 +1,10 @@
 "use client";
+import { AjustesReino } from "./Vilarejo";
 import dynamic from "next/dynamic";
+const Jornada = dynamic(() => import("./Jornada"), { ssr: false });
+const cooperativo = "Ninguém Fica Para Trás";
+const tituloModo = (m: string) =>
+  m === cooperativo ? "Não Deixe Ninguém Para Trás" : m;
 const Sala = dynamic(() => import("./Sala"), { ssr: false });
 
 import { useEffect, useState, FormEvent } from "react";
@@ -73,6 +78,7 @@ type Estado = {
     acoes: number;
   }[];
   gestor: boolean;
+  ilimitado: boolean;
   agora: string;
   modos: string[];
   xp: number;
@@ -86,6 +92,14 @@ type Estado = {
     dia: number;
     dias: number;
     config: {
+      jornada?: {
+        nome: string;
+        meta: number;
+        total: number;
+        semanal: boolean;
+        unidade: string;
+        premio: string;
+      };
       modo: string;
       regras: string;
       vitoria: string;
@@ -162,7 +176,10 @@ const abas = [
 const modos = [
   ["Explore territórios e defenda sua equipe.", FiMap],
   ["Colete materiais para erguer a cidade.", FiTool],
-  ["Proteja o grupo durante a viagem.", FiHeart],
+  [
+    "Abra trilhas e construa pontes com sua equipe. Todos precisam chegar ao Monte da Promessa.",
+    FiHeart,
+  ],
   ["Monte sua estratégia com cartas.", FiLayers],
   ["Investigue em quem confiar.", FiEye],
   ["Avance pela rota com suas leituras.", FiCompass],
@@ -193,6 +210,9 @@ export default function Painel(props: Slots & { id: number }) {
   const [unidade, setUnidade] = useState("páginas");
   const t = estado?.t;
   const [sim, setSim] = useState("");
+  const [modoNovo, modoSelecionado] = useState("");
+  const [reviver, reviverFinal] = useState(0);
+  const coop = modoNovo === cooperativo;
   const [treino, setTreino] = useState("");
   const path = base + "/" + id;
   async function carregar() {
@@ -243,6 +263,17 @@ export default function Painel(props: Slots & { id: number }) {
         body.fases = String(body.fases).split(",").map(Number);
         body.personagens = fields.getAll("personagens");
         body.baralho = fields.getAll("baralho").map(Number);
+        if (coop) {
+          for (const campo of ["personagens", "baralho"]) delete body[campo];
+          Object.assign(body, {
+            fases: [15, 25, 30, 20, 10],
+            npcs: 0,
+            limite: 5,
+            acoes: 1,
+            vitoria:
+              "Todos chegam ao Monte da Promessa com a meta individual cumprida.",
+          });
+        }
       }
       if (url.endsWith("/meta")) body.temporada = t?.id;
       if (meta) {
@@ -311,26 +342,49 @@ export default function Painel(props: Slots & { id: number }) {
       <small>
         {data(t.inicio)} – {data(t.fim)} · {t.dias} dias
       </small>
-      <h2>{t.config.modo}</h2>
-      <p>
-        {t.config.minutos} minutos por dia ·{" "}
-        {estado.acoes === 0
-          ? "Explore sem ações. Registre leitura para interagir."
-          : "Leitura registrada."}
-      </p>
-      <p>{t.dia > 0 ? "Dia " + t.dia + " · " + t.fase : "Agendada"}</p>
-      <p>{t.config.regras}</p>
-      <p>Vitória · {t.config.vitoria}</p>
-      <strong>
-        {Math.max(0, estado.acoes - (j?.gastas || 0))} ações disponíveis ·{" "}
-        {estado.xp} XP
-      </strong>
-      <p>
-        Hoje você ganhou {estado.acoes} de até {t.config.limite} ações e usou{" "}
-        {j?.gastas || 0}. Cada meta libera até {t.config.acoes} ações
-        proporcionais e {t.config.xp} XP ao concluir. Em grupo, quem cruza o
-        marco recebe o prêmio.
-      </p>
+      <h2>{t.config.jornada?.nome || tituloModo(t.config.modo)}</h2>
+      {t.config.jornada ? (
+        <>
+          <p>{t.config.regras}</p>
+          <p>
+            {t.config.jornada.meta} {t.config.jornada.unidade} por{" "}
+            {t.config.jornada.semanal ? "semana" : "dia"} · meta individual de{" "}
+            {t.config.jornada.total} · {t.config.minutos} min/dia
+          </p>
+          <p>Prêmio coletivo · {t.config.jornada.premio}</p>
+          <Link href="?aba=registrar">Registrar leitura ou estudo</Link>
+        </>
+      ) : (
+        <>
+          <p>
+            {estado.ilimitado ? (
+              "Administrador · tempo e ações ilimitados"
+            ) : (
+              <>
+                {t.config.minutos} minutos por dia ·{" "}
+                {estado.acoes === 0
+                  ? "Explore sem ações. Registre leitura para interagir."
+                  : "Leitura registrada."}
+              </>
+            )}
+          </p>
+          <p>{t.dia > 0 ? "Dia " + t.dia + " · " + t.fase : "Agendada"}</p>
+          <p>{t.config.regras}</p>
+          <p>Vitória · {t.config.vitoria}</p>
+          <strong>
+            {estado.ilimitado
+              ? "∞"
+              : Math.max(0, estado.acoes - (j?.gastas || 0))}{" "}
+            ações disponíveis · {estado.xp} XP
+          </strong>
+          <p>
+            Hoje você ganhou {estado.acoes} de até {t.config.limite} ações e
+            usou {j?.gastas || 0}. Cada meta libera até {t.config.acoes} ações
+            proporcionais e {t.config.xp} XP ao concluir. Em grupo, quem cruza o
+            marco recebe o prêmio.
+          </p>
+        </>
+      )}
     </article>
   );
   return (
@@ -588,9 +642,14 @@ export default function Painel(props: Slots & { id: number }) {
                       </label>
                       <label>
                         Modo
-                        <select name="modo">
+                        <select
+                          name="modo"
+                          onChange={(e) => modoSelecionado(e.target.value)}
+                        >
                           {estado.modos.map((m) => (
-                            <option key={m}>{m}</option>
+                            <option key={m} value={m}>
+                              {tituloModo(m)}
+                            </option>
                           ))}
                         </select>
                       </label>
@@ -602,117 +661,242 @@ export default function Painel(props: Slots & { id: number }) {
                           <option>Difícil</option>
                         </select>
                       </label>
-                      {numeros.map(([name, label, n, max]) => (
-                        <label key={name}>
-                          {label}
-                          <input
-                            type="number"
-                            required
-                            name={name}
-                            min={name === "npcs" ? 0 : 1}
-                            max={max}
-                            defaultValue={n}
-                          />
-                        </label>
-                      ))}
-                      <label>
-                        Fases em % (exploração, construção, expansão, disputas,
-                        final)
-                        <input
-                          name="fases"
-                          required
-                          defaultValue="15,25,30,20,10"
-                        />
-                      </label>
-                      <label>
-                        Regras, combate e eventos
-                        <textarea name="regras" required maxLength={1000} />
-                      </label>
-                      <label>
-                        Objetivo e vitória
-                        <textarea name="vitoria" required maxLength={500} />
-                      </label>
-                      <label>
-                        <input type="checkbox" name="offline" defaultChecked />{" "}
-                        Proteção offline
-                      </label>
-                      <label>
-                        <input type="checkbox" name="desafios" /> Desafios
-                      </label>
-                      <label>
-                        <input type="checkbox" name="infiltrados" /> Infiltrados
-                      </label>
-                      <details>
-                        <summary>Ajustar regras do jogo</summary>
-                        <label>
-                          Troncos por árvore
-                          <input
-                            name="troncos"
-                            type="number"
-                            min={1}
-                            max={10}
-                            defaultValue={3}
-                          />
-                        </label>
-                        <label>
-                          Tábuas por tronco
-                          <input
-                            name="tabuas"
-                            type="number"
-                            min={1}
-                            max={10}
-                            defaultValue={3}
-                          />
-                        </label>
-                        <label>
-                          Intervalo do clima em ciclos de 4 s
-                          <input
-                            name="evento"
-                            type="number"
-                            min={1}
-                            max={120}
-                            defaultValue={12}
-                          />
-                        </label>
-                        <label>
-                          Meta base opcional (casas, vitórias, suprimentos ou
-                          grupos de 5 pontos)
-                          <input
-                            name="alvoFinal"
-                            type="number"
-                            min={1}
-                            max={1000}
-                          />
-                        </label>
-                        <h3>Personagens disponíveis</h3>
-                        {estado.personagens.map((n) => (
-                          <div key={n}>
-                            <label>
+                      {coop ? (
+                        <>
+                          <label>
+                            Nome da jornada
+                            <input
+                              name="nomeJ"
+                              required
+                              maxLength={80}
+                              defaultValue="Não Deixe Ninguém Para Trás"
+                            />
+                          </label>
+                          <label>
+                            Descrição
+                            <textarea
+                              name="regras"
+                              required
+                              maxLength={1000}
+                              defaultValue="Cada leitura abre caminho. Encontrem os companheiros e atravessem juntos."
+                            />
+                          </label>
+                          <label>
+                            Objetivo
+                            <select name="unidadeJ">
+                              {[
+                                "páginas",
+                                "capítulos",
+                                "livros",
+                                "minutos",
+                                "horas",
+                              ].map((u) => (
+                                <option key={u}>{u}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Frequência
+                            <select name="periodicidade">
+                              <option>diária</option>
+                              <option>semanal</option>
+                            </select>
+                          </label>
+                          {(
+                            [
+                              ["metaJ", "Quantidade por meta", 5],
+                              [
+                                "totalJ",
+                                "Meta total · em branco usa a duração",
+                                0,
+                              ],
+                              [
+                                "intensidade",
+                                "Intensidade dos obstáculos (1 a 3)",
+                                2,
+                              ],
+                              ["provisaoJ", "Provisões por crédito", 1],
+                              ["bancoJ", "Créditos antecipados acumuláveis", 3],
+                              ["extraJ", "Recuperações por dia", 2],
+                              ["janelaJ", "Prazo de recuperação em ciclos", 7],
+                              ["limiteJ", "Máximo de créditos por ciclo", 3],
+                            ] as const
+                          ).map(([name, label, v]) => (
+                            <label key={name}>
+                              {label}
                               <input
-                                type="checkbox"
-                                defaultChecked
-                                name="personagens"
-                                value={n}
-                              />{" "}
-                              {n}
+                                name={name}
+                                type="number"
+                                min="1"
+                                max={name === "intensidade" ? 3 : undefined}
+                                required={!!v}
+                                defaultValue={v || undefined}
+                              />
                             </label>
-                          </div>
+                          ))}
+                          <label>
+                            <input
+                              type="checkbox"
+                              name="recuperar"
+                              defaultChecked
+                            />
+                            Recuperar metas com leitura adicional
+                          </label>
+                          <label>
+                            <input type="checkbox" name="partilhar" />
+                            Compartilhar áreas exploradas com o grupo da ilha
+                          </label>
+                          <label>
+                            Título coletivo
+                            <input
+                              required
+                              maxLength={80}
+                              name="premioJ"
+                              defaultValue="Ninguém Ficou Para Trás"
+                            />
+                          </label>
+                          <p>
+                            O número de jogadores define as vagas obrigatórias.
+                            São necessários pelo menos dois. A duração inclui o
+                            primeiro e o último dia.
+                          </p>
+                        </>
+                      ) : (
+                        <AjustesReino />
+                      )}
+                      {numeros
+                        .filter(
+                          ([k]) =>
+                            !coop || ["jogadores", "minutos", "xp"].includes(k),
+                        )
+                        .map(([name, label, n, max]) => (
+                          <label key={name}>
+                            {label}
+                            <input
+                              type="number"
+                              required
+                              name={name}
+                              min={
+                                name === "npcs"
+                                  ? 0
+                                  : coop && name === "jogadores"
+                                    ? 2
+                                    : 1
+                              }
+                              max={max}
+                              defaultValue={
+                                coop && name === "jogadores" ? 5 : n
+                              }
+                            />
+                          </label>
                         ))}
-                        <h3>Cartas nos pacotes</h3>
-                        {estado.cartas.map((n, i) => (
-                          <div key={n}>
+                      {!coop && (
+                        <>
+                          <label>
+                            Fases em % (exploração, construção, expansão,
+                            disputas, final)
+                            <input
+                              name="fases"
+                              required
+                              defaultValue="15,25,30,20,10"
+                            />
+                          </label>
+                          <label>
+                            Regras, combate e eventos
+                            <textarea name="regras" required maxLength={1000} />
+                          </label>
+                          <label>
+                            Objetivo e vitória
+                            <textarea name="vitoria" required maxLength={500} />
+                          </label>
+                          <label>
+                            <input
+                              type="checkbox"
+                              name="offline"
+                              defaultChecked
+                            />{" "}
+                            Proteção offline
+                          </label>
+                          <label>
+                            <input type="checkbox" name="desafios" /> Desafios
+                          </label>
+                          <label>
+                            <input type="checkbox" name="infiltrados" />{" "}
+                            Infiltrados
+                          </label>
+                          <details>
+                            <summary>Ajustar regras do jogo</summary>
                             <label>
+                              Troncos por árvore
                               <input
-                                type="checkbox"
-                                defaultChecked
-                                name="baralho"
-                                value={i}
-                              />{" "}
-                              {n}
+                                name="troncos"
+                                type="number"
+                                min={1}
+                                max={10}
+                                defaultValue={3}
+                              />
                             </label>
-                          </div>
-                        ))}
-                      </details>
+                            <label>
+                              Tábuas por tronco
+                              <input
+                                name="tabuas"
+                                type="number"
+                                min={1}
+                                max={10}
+                                defaultValue={3}
+                              />
+                            </label>
+                            <label>
+                              Intervalo do clima em ciclos de 4 s
+                              <input
+                                name="evento"
+                                type="number"
+                                min={1}
+                                max={120}
+                                defaultValue={12}
+                              />
+                            </label>
+                            <label>
+                              Meta base opcional (casas, vitórias, suprimentos
+                              ou grupos de 5 pontos)
+                              <input
+                                name="alvoFinal"
+                                type="number"
+                                min={1}
+                                max={1000}
+                              />
+                            </label>
+                            <h3>Personagens disponíveis</h3>
+                            {estado.personagens.map((n) => (
+                              <div key={n}>
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    defaultChecked
+                                    name="personagens"
+                                    value={n}
+                                  />{" "}
+                                  {n}
+                                </label>
+                              </div>
+                            ))}
+                            <h3>Cartas nos pacotes</h3>
+                            {estado.cartas.map((n, i) => (
+                              <div key={n}>
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    defaultChecked
+                                    name="baralho"
+                                    value={i}
+                                  />{" "}
+                                  {n}
+                                </label>
+                              </div>
+                            ))}
+                          </details>
+                        </>
+                      )}
                       <Button>Salvar temporada</Button>
                     </form>
                   </article>
@@ -761,17 +945,23 @@ export default function Painel(props: Slots & { id: number }) {
                     >
                       <option value="">Escolha um modo para testar</option>
                       {estado.modos.map((m) => (
-                        <option key={m}>{m}</option>
+                        <option key={m} value={m}>
+                          {tituloModo(m)}
+                        </option>
                       ))}
                     </select>
                   </label>
-                  {treino && (
-                    <Sala
-                      key={treino}
-                      id={t.id}
-                      treino={treino}
-                      sair={() => setTreino("")}
-                    />
+                  {treino === cooperativo ? (
+                    <Jornada id={t.id} treino sair={() => setTreino("")} />
+                  ) : (
+                    treino && (
+                      <Sala
+                        key={treino}
+                        id={t.id}
+                        treino={treino}
+                        sair={() => setTreino("")}
+                      />
+                    )
                   )}
                   <small>
                     Um passo dos NPCs por dia, até 100 passos. A simulação não
@@ -1042,13 +1232,17 @@ export default function Painel(props: Slots & { id: number }) {
         (jogar ? (
           <div className={styles.partida}>
             <Link href="?aba=jogos">← Voltar aos jogos</Link>
-            {t && t.dia > 0 && (
-              <Sala
-                id={t.id}
-                treino={sec === "livre" ? "livre" : undefined}
-                sair={() => router.replace("?aba=jogos")}
-              />
-            )}
+            {t &&
+              t.dia > 0 &&
+              (t.config.jornada && sec === "partida" ? (
+                <Jornada id={t.id} sair={() => router.replace("?aba=jogos")} />
+              ) : (
+                <Sala
+                  id={t.id}
+                  treino={sec === "livre" ? "livre" : undefined}
+                  sair={() => router.replace("?aba=jogos")}
+                />
+              ))}
           </div>
         ) : sec === "editor" || aba === "avatar" ? (
           <>
@@ -1085,7 +1279,7 @@ export default function Painel(props: Slots & { id: number }) {
                 return (
                   <article key={i}>
                     <Icon className={styles.selo} />
-                    <h3>{nome}</h3>
+                    <h3>{tituloModo(nome)}</h3>
                     <p>{desc}</p>
                     {t?.config.modo === nome ? (
                       t.dia > 0 ? (
@@ -1137,11 +1331,25 @@ export default function Painel(props: Slots & { id: number }) {
                   <p key={p.id}>
                     {data(p.inicio)} a {data(p.fim)} · {p.modo} ·{" "}
                     {p.resultado || "Encerrada por prazo"}
+                    {p.resultado === "Ninguém ficou para trás" && (
+                      <button onClick={() => reviverFinal(p.id)}>
+                        Rever cerimônia
+                      </button>
+                    )}
                   </p>
                 ))}
               </article>
             )}
-            <div className={styles.ranking}>{props.ranking}</div>
+            {reviver > 0 && (
+              <Jornada
+                id={reviver}
+                arquivo={path}
+                sair={() => reviverFinal(0)}
+              />
+            )}
+            {!t?.config.jornada && (
+              <div className={styles.ranking}>{props.ranking}</div>
+            )}
           </>
         ))}
     </section>

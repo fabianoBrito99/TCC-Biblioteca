@@ -548,3 +548,921 @@ body:has(.atlasMax) {
 .imersivo .toque .joy {
   width: 78px;
 }
+
+.painel article.atelie {
+  background: #101c26;
+  color: #edf3f9;
+  border: 1px solid #293c4e;
+  padding: clamp(9px, 1.7vw, 20px);
+  --grad: linear-gradient(120deg, #176961, #149783);
+}
+.atelie .cabAtelie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 12px;
+}
+.cabAtelie small {
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  font-size: 10px;
+  color: #e5bd89;
+}
+.cabAtelie h2 {
+  margin: 0;
+  color: #fcf7ed;
+  font-size: 22px;
+}
+.atelie .previa,
+.atelie .salvar {
+  background: #101c26;
+}
+.atelie .previa {
+  border-radius: 16px;
+  top: 65px;
+  padding-bottom: 6px;
+}
+.atelie .editor {
+  gap: 14px;
+  margin: 0;
+}
+.atelie .palco {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #ffffff22;
+}
+.atelie .modelo {
+  height: clamp(260px, 41dvh, 430px);
+  background: radial-gradient(
+    ellipse at 48% 35%,
+    #9b9289,
+    #545453 54%,
+    #1c2a33 95%
+  );
+}
+.atelie [data-luz="1"] .modelo {
+  background: radial-gradient(
+    ellipse at 34% 39%,
+    #daab77,
+    #694139 67%,
+    #281e2a
+  );
+}
+.atelie [data-luz="2"] .modelo {
+  background: radial-gradient(
+    ellipse at 68% 31%,
+    #6988ab,
+    #25394c 63%,
+    #0c121a
+  );
+}
+.atelie .modelo canvas {
+  width: 100%;
+}
+.painel .atelie button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  background: #223445;
+  color: #e9f0f7;
+  border: 1px solid #ffffff19;
+  font-size: 12px;
+  line-height: 1.3;
+  margin: 0;
+  padding: 8px;
+  border-radius: 10px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.atelie button svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.atelie .linha {
+  gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  margin: 7px 0 12px;
+}
+.atelie .linha button {
+  flex: 1 1 52px;
+}
+.atelie .linha.opcoesAvatar button {
+  flex: 1 0 auto;
+  min-width: max-content;
+  word-break: normal;
+  white-space: nowrap;
+  padding-inline: 10px;
+}
+.atelie .linha button.secaoAvatar {
+  padding: 10px 3px;
+  flex-direction: column;
+  flex: 1 1 15%;
+  font-size: 11px;
+}
+.atelie .secaoAvatar svg {
+  width: 20px;
+  height: 20px;
+}
+.atelie .linha button[aria-pressed="true"],
+.atelie .amostras button[aria-pressed="true"] {
+  color: #ffdfae;
+  background: #443b32;
+  border-color: #edc187;
+  box-shadow: inset 0 0 0 1px #edc187;
+}
+.atelie .amostras {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.atelie .amostras button {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(165deg, #465561, #1b2b38);
+  padding: 0 2px 7px;
+  justify-content: flex-start;
+  border-radius: 13px;
+}
+.atelie .amostras span {
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 116px;
+}
+.atelie .amostras small {
+  font-size: 10px;
+  color: #dbbf9f;
+}
+.atelie .guarda h3,
+.atelie h3 {
+  font-size: 15px;
+  color: #f2d4aa;
+}
+.atelie .vistas,
+.atelie button.luz {
+  position: absolute;
+  display: flex;
+  gap: 4px;
+  background: #0f1c28bc;
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  padding: 4px;
+  z-index: 1;
+}
+.atelie button.luz {
+  top: 10px;
+  right: 10px;
+  padding: 6px 10px;
+}
+.atelie .vistas {
+  position: relative;
+  flex-wrap: wrap;
+  gap: 0;
+  justify-content: center;
+  border-radius: 0;
+}
+.atelie .linha button.prototipo {
+  display: flex;
+  flex: 1 1 28%;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 3px 6px;
+  font-size: 11px;
+  background: linear-gradient(165deg, #425666, #1b2b38);
+}
+.atelie .prototipo span {
+  background: center / contain no-repeat;
+  width: 100%;
+  height: clamp(54px, 9dvh, 94px);
+}
+.atelie .prototipo small {
+  color: #f2d4aa;
+  font-size: 11px;
+}
+.atelie .vistas button {
+  border: none;
+  background: transparent;
+  padding: 7px 5px;
+  font-size: 11px;
+}
+.atelie .salvar {
+  padding: 9px 0;
+  gap: 6px;
+}
+.atelie .salvar button:last-child {
+  background: #edc187;
+  color: #182331;
+  font-weight: 700;
+}
+.atelie button:disabled {
+  opacity: 0.52;
+}
+@media (min-width: 650px) {
+  .atelie .modelo {
+    height: clamp(400px, 65dvh, 650px);
+  }
+  .atelie .editor {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 649px) {
+  .atelie .modelo {
+    height: clamp(156px, calc(50dvh - 150px), 310px);
+  }
+  .atelie .guarda button {
+    scroll-margin-block: calc(50dvh - 8px) 160px;
+  }
+  .atelie .vistas button {
+    padding: 7px 4px;
+  }
+  .atelie .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atelie .modelo canvas {
+    object-fit: contain;
+  }
+}
+@media (max-height: 610px) {
+  .atelie .modelo {
+    height: 75dvh;
+  }
+  .atelie .previa {
+    top: auto;
+    position: relative;
+  }
+}
+.campoJogo {
+  position: relative;
+  isolation: isolate;
+  --girado: 0;
+  --lado: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --base: max(12px, env(safe-area-inset-bottom));
+  --topo: max(12px, env(safe-area-inset-top));
+}
+.imersivo {
+  background: #0b1821;
+  touch-action: none;
+  overflow: hidden;
+  max-width: none !important;
+}
+.imersivo .campoJogo {
+  height: 100%;
+  width: 100%;
+  max-width: none;
+  touch-action: none;
+  user-select: none;
+}
+.imersivo .atlasMax {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.imersivo .atlas {
+  inset: 5%;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  .imersivo .campoJogo {
+    --girado: 1;
+    --lado: max(14px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --topo: max(10px, env(safe-area-inset-right));
+    --base: max(12px, env(safe-area-inset-left));
+    width: 100dvh;
+    height: 100dvw;
+    transform-origin: top left;
+    transform: translateX(100dvw) rotate(90deg);
+  }
+}
+.campoJogo .hud {
+  display: flex;
+  align-items: center;
+  right: var(--lado);
+  top: var(--topo);
+  gap: 6px;
+}
+.campoJogo .hud button,
+.campoJogo .toque button,
+.itensJogo button {
+  display: grid;
+  place-items: center;
+  background: #0b151db3;
+  color: white;
+  border: 1px solid #ffffff70;
+  box-shadow:
+    inset 0 0 0 3px #ffffff0c,
+    0 3px 9px #07101840;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  margin: 0;
+  touch-action: none;
+  pointer-events: auto;
+}
+.campoJogo .hud svg,
+.itensJogo svg {
+  width: 20px;
+  height: 20px;
+}
+.campoJogo .hud select {
+  background: #0b151dba;
+  width: 100px;
+  padding: 5px;
+  color: #fff;
+  font-size: 12px;
+  border-radius: 18px;
+  order: -1;
+}
+.campoJogo .mini {
+  left: var(--lado);
+  top: var(--topo);
+  width: clamp(74px, 21vmin, 114px);
+  box-shadow:
+    0 0 0 3px #18233499,
+    0 4px 14px #0004;
+  border-color: #f1d191;
+}
+.campoJogo .toque {
+  position: relative;
+  inset: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  touch-action: none;
+  flex-wrap: wrap;
+}
+.campoJogo .toque button {
+  width: 48px;
+  height: 48px;
+  background: #0b1826bc;
+}
+.campoJogo .toque button svg {
+  width: 61%;
+  height: 61%;
+  filter: drop-shadow(0 1px 2px #0006);
+}
+.campoJogo .toque button:active,
+.campoJogo .hud button:active {
+  background: #e5aa4d;
+  color: #142026;
+  transform: scale(0.94);
+}
+.campoJogo .toque button.joy {
+  background: radial-gradient(circle, #ffffff26, #19273888);
+  border: 1px solid #ffffff96;
+  box-shadow:
+    inset 0 0 0 8px #10203133,
+    0 0 0 5px #0c192533;
+  width: 80px;
+  height: 80px;
+  transform: none;
+}
+.joy span {
+  display: block;
+  width: 45%;
+  height: 45%;
+  border-radius: 50%;
+  background: radial-gradient(circle at top, #fff9, #efece596);
+  border: 1px solid #fff9;
+  transform: translate(var(--dx, 0px), var(--dy, 0px));
+  pointer-events: none;
+}
+.campoJogo .toque .coleta {
+  color: #fff4ce;
+  border: 2px solid #e7b956;
+  box-shadow:
+    inset 0 0 0 4px #161b1b77,
+    0 0 0 4px #0f171e55;
+}
+.imersivo .campoJogo .toque {
+  position: absolute;
+  inset: auto var(--lado) var(--base);
+  height: 0;
+  padding: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.imersivo .toque button {
+  position: absolute;
+}
+.imersivo .campoJogo .toque .joy {
+  left: 9px;
+  bottom: 11px;
+  width: 94px;
+  height: 94px;
+}
+.imersivo .toque .correr {
+  left: 112px;
+  bottom: 12px;
+}
+.imersivo .toque .coleta {
+  bottom: 38px;
+  right: 57px;
+  width: 72px;
+  height: 72px;
+}
+.imersivo .toque .salto {
+  right: 0;
+  bottom: 7px;
+}
+.imersivo .toque .mochila {
+  right: 14px;
+  bottom: 109px;
+}
+.imersivo .toque .martelo {
+  right: 143px;
+  bottom: 14px;
+}
+.imersivo .toque .pesca {
+  right: 138px;
+  bottom: 84px;
+}
+.medidores,
+.recado,
+.itensJogo {
+  position: absolute;
+  background: #0b1721c9;
+  color: #fff;
+  border-radius: 13px;
+  box-shadow: 0 2px 12px #0003;
+  backdrop-filter: blur(10px);
+}
+.medidores,
+.recado {
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 46%;
+  font-size: 12px;
+  pointer-events: none;
+}
+.medidores {
+  bottom: var(--base);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  gap: 5px 10px;
+  padding: 6px 12px;
+}
+.medidores span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: 600;
+}
+.medidores svg {
+  color: #ecba65;
+}
+.medidores span:first-child svg {
+  color: #f09084;
+}
+.medidores progress {
+  grid-column: 1/-1;
+  accent-color: #60e4be;
+  height: 6px;
+  width: 100%;
+}
+.recado {
+  top: var(--topo);
+  padding: 6px 10px;
+  text-align: center;
+}
+.itensJogo {
+  z-index: 7;
+  inset: 7% 12%;
+  padding: 15px;
+  overflow: auto;
+  touch-action: pan-y;
+  background: #101e2df5;
+}
+.itensJogo header,
+.itensJogo > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.itensJogo header button {
+  margin-left: auto;
+}
+.itensJogo > div span,
+.itensJogo > div button {
+  font-size: 13px;
+  border-radius: 10px;
+  width: auto;
+  background: #294255;
+  padding: 7px 12px;
+}
+.itensJogo b {
+  color: #ffcf7b;
+}
+@media (pointer: fine) and (min-width: 701px) {
+  .campoJogo .toque .joy,
+  .campoJogo .toque .correr {
+    display: none;
+  }
+}
+@media (max-height: 385px), (max-width: 720px) {
+  .imersivo .medidores {
+    bottom: auto;
+    top: var(--topo);
+    left: 40%;
+    font-size: 10px;
+    gap: 4px;
+  }
+  .imersivo .recado {
+    top: 65px;
+  }
+  .imersivo .toque .correr {
+    left: 34px;
+    bottom: 120px;
+  }
+  .imersivo .hud select {
+    width: 88px;
+  }
+}
+.campoJogo .toque button {
+  grid-template-columns: 100%;
+  grid-template-rows: 100%;
+}
+.campoJogo .joy span {
+  width: 39px;
+  height: 39px;
+}
+.campoJogo .toque button svg {
+  width: 29px;
+  height: 29px;
+}
+.campoJogo .toque .coleta svg {
+  width: 70%;
+  height: 70%;
+}
+.campoJogo .hud select {
+  width: 108px;
+}
+.itensJogo details {
+  border-top: 1px solid #ffffff29;
+  padding: 12px 0;
+  color: #f4e7cd;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.itensJogo summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #ffcf7b;
+}
+.itensJogo details button,
+.itensJogo details select {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  min-height: 40px;
+  margin: 4px;
+  padding: 7px 11px;
+  background: #294255;
+  color: white;
+  border: 1px solid #ffffff36;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.itensJogo button:disabled {
+  opacity: 0.57;
+}
+.itensJogo details svg,
+.itensJogo div button svg {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  color: #ffcf7b;
+}
+.campoJogo .toque button:not(.joy) {
+  background: radial-gradient(ellipse at 40% 20%, #475868d9, #102132db 70%);
+  box-shadow:
+    inset 0 1px 3px #ffe1b466,
+    0 2px 5px #0005;
+  color: #ffefd4;
+}
+.campoJogo button.embarque {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  width: max-content;
+  padding: 10px 18px;
+  color: #fff4da;
+  background: #12262bef;
+  border: 1px solid #ecc372;
+  border-radius: 24px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px #0006;
+}
+.acaoLocal,
+.sono {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #fff4db;
+  text-align: center;
+}
+.acaoLocal {
+  z-index: 5;
+  left: 50%;
+  bottom: 24%;
+  transform: translateX(-50%);
+  max-width: 62%;
+  width: max-content;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.acaoLocal span {
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: #08141cda;
+}
+.campoJogo .acaoLocal button,
+.campoJogo .sono button {
+  width: auto;
+  min-height: 42px;
+  background: #493823;
+  border: 1px solid #ffc476;
+  color: #fff4da;
+  border-radius: 18px;
+  padding: 7px 14px;
+  pointer-events: auto;
+}
+.sono {
+  inset: 0;
+  z-index: 12;
+  flex-direction: column;
+  background: radial-gradient(#192e47e8, #030914fa);
+  padding: 24px;
+}
+.sono strong {
+  font:
+    24px Georgia,
+    serif;
+}
+.guiaCasa ol {
+  padding-left: 18px;
+}
+.guiaCasa .etapasCasa {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.etapasCasa li {
+  background: #203847;
+  padding: 6px 9px;
+  border-radius: 8px;
+}
+.etapasCasa li[aria-current] {
+  color: #ffdc9c;
+  box-shadow: inset 0 0 0 1px #d3a65f;
+}
+
+.territorio {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--topo) + 46px);
+  display: grid;
+  justify-items: center;
+  z-index: 4;
+  pointer-events: none;
+  color: #ffdc87;
+  background: #091923dd;
+  border-radius: 12px;
+  padding: 5px 10px;
+  text-align: center;
+  font-size: 12px;
+  max-width: 48%;
+  width: max-content;
+  line-height: 1.35;
+}
+.territorio[data-dono="eu"] {
+  color: #63ffd0;
+}
+.territorio[data-dono="rival"] {
+  color: #ff9889;
+}
+.territorio span {
+  color: white;
+}
+.campoJogo .territorio button {
+  pointer-events: auto;
+  width: auto;
+  min-height: 40px;
+  margin: 4px 0;
+  padding: 5px 14px;
+  font-size: 13px;
+  color: #281b0d;
+  background: #f4cc89;
+  border-radius: 10px;
+}
+.vila {
+  padding: 12px;
+  color: #f8ebd1;
+  background: #132738;
+  border-radius: 12px;
+  line-height: 1.5;
+}
+.vila nav,
+.vila > div {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.vila article {
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff24;
+}
+.vila summary,
+.vila h4,
+.vila b {
+  color: #ffcf83;
+}
+.vila label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #dae9f4;
+  margin: 4px;
+}
+.vila input[type="number"] {
+  width: 74px;
+  min-height: 38px;
+  border: 1px solid #57788c;
+  border-radius: 7px;
+  color: white;
+  background: #0a1721;
+  padding: 4px;
+}
+.vila small {
+  color: #bbe9de;
+}
+.vila button,
+.vila select {
+  font: inherit;
+  background: #274459;
+  color: white;
+  border: 1px solid #547388;
+  border-radius: 9px;
+  padding: 8px;
+  margin: 3px;
+  min-height: 40px;
+  display: inline-flex;
+}
+.itensJogo .vila button[aria-pressed="true"],
+.vila button[aria-pressed="true"] {
+  color: #142535;
+  background: #f1c57e;
+  font-weight: 700;
+}
+.vila button:disabled {
+  opacity: 0.5;
+}
+@media (max-height: 480px) {
+  .campoJogo .itensJogo {
+    inset: 2% 5%;
+    padding: 10px;
+  }
+  .territorio {
+    top: 44px;
+  }
+}
+
+.previa {
+  position: absolute;
+  z-index: 5;
+  bottom: 32%;
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+  gap: 8px;
+}
+.previa button {
+  white-space: nowrap;
+}
+
+.atlasMax,
+.atlas {
+  background: #072638;
+}
+.legendaAtlas {
+  display: none;
+}
+.chavesAtlas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
+}
+.chavesAtlas span {
+  white-space: nowrap;
+}
+.chavesAtlas i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+@media (min-width: 680px) and (orientation: landscape),
+  (orientation: portrait) and (pointer: coarse) and (min-height: 680px) {
+  .atlasMax {
+    display: grid;
+    grid-template-columns: minmax(165px, 22%) 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .atlasMax > div {
+    grid-column: 1 / -1;
+    align-items: center;
+  }
+  .atlasMax .legendaAtlas {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #101e29;
+    border: 1px solid #365466;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 13px;
+    overflow: auto;
+  }
+  .legendaAtlas strong {
+    font-size: 18px;
+    color: #ffdb96;
+  }
+  .legendaAtlas small {
+    color: #abcbd1;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .legendaAtlas select {
+    width: 100%;
+    min-height: 36px;
+    background: #22384b;
+    color: white;
+    border: 1px solid #466675;
+    border-radius: 8px;
+  }
+}
+
+/* Barra rápida e visor do canteiro */
+.imersivo .campoJogo [aria-label="Barra rápida"]{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--base);z-index:5;}
+.imersivo .campoJogo [data-canteiro]{top:auto;bottom:calc(var(--base) + 68px);max-width:calc(100% - 355px)}
+.campoJogo .medidores{bottom:auto;top:var(--topo);left:46%;font-size:11px}
+.campoJogo .recado{z-index:6;top:calc(var(--topo) + 54px)}
+.campoJogo:has([data-em-obra=true]) .territorio{display:none}
+.campoJogo:has([aria-label="Catálogo rápido"],[aria-label="Balcão"],[aria-label="Pintura"]) :is(.territorio,.acaoLocal,.toque,.embarque){visibility:hidden;}
+.imersivo .campoJogo :is(.acaoLocal,button.embarque){bottom:calc(var(--base) + 79px)}
+.campoJogo .embarque kbd{border:1px solid #fff7;padding:2px 5px;border-radius:5px;color:#ffdb97}
+.campoJogo .modoLeve{position:absolute;z-index:6;left:var(--lado);top:calc(var(--topo) + 118px);background:#142934df;border:1px solid #ffda9766;border-radius:10px;color:#fff;font-size:12px;padding:7px}
+@container jogo (max-width:735px){
+ .imersivo .campoJogo [aria-label="Barra rápida"] button{width:39px;font-size:9px}
+ .imersivo .campoJogo [aria-label="Barra rápida"]{gap:2px;left:46%}
+ .imersivo .campoJogo .toque .correr{left:8px;bottom:115px}
+ .imersivo .campoJogo .toque .martelo{right:112px;bottom:6px}
+ .imersivo .campoJogo .toque .pesca{right:103px;bottom:110px}
+ .imersivo .campoJogo [data-canteiro]{max-width:calc(100% - 236px);left:46%}
+ .campoJogo .medidores{left:37%;font-size:10px;max-width:37%;padding:4px 6px;gap:3px}
+ .campoJogo .hud select{max-width:79px}
+ .campoJogo .territorio{font-size:10px}
+}
+.campoJogo{container:jogo / inline-size}
+@container jogo (max-width:550px){
+ .campoJogo .medidores{top:calc(var(--topo) + 45px);left:65%;max-width:57%}
+ .campoJogo .territorio{top:calc(var(--topo) + 90px);max-width:80%}
+ .campoJogo [aria-label="Barra rápida"] button{width:clamp(35px,14cqw,57px)}
+ .campoJogo [data-canteiro]{max-width:96%}
+}
+
+.campoJogo:has([data-projeto=true]) .acaoLocal{visibility:hidden}
+.campoJogo:has(.acaoLocal) [data-projeto=false][data-pintavel=true]{bottom:calc(var(--base,0px) + 135px)}
+.provisoes{background:#1d3743;border:1px solid #b68d51aa;border-radius:12px;padding:10px;margin:8px 0}
+.provisoes progress{accent-color:#e2b370;width:100%;height:7px}
+.provisoes input{max-width:68px}
+.provisoes select{max-width:100%;width:100%}
+.provisoes details>div{display:flex;gap:5px;flex-wrap:wrap}
+.campoJogo .medidores .carga{grid-column:1/-1;justify-content:center;flex-wrap:wrap;white-space:normal}
+.campoJogo .medidores .carga[data-risco=true]{color:#ffb58d}
+.campoJogo .medidores .carga button{pointer-events:auto;background:#80391f;color:white;padding:5px;min-height:30px}
